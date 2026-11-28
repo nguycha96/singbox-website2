@@ -78,6 +78,20 @@ const css=`
 #singboxCommon .sc-btn:disabled{opacity:.4;cursor:default}
 #singboxCommon .sc-btn.sc-paid{background:#ff2f92;border-color:#ff2f92;color:#fff}
 #singboxCommon .sc-alert{padding:12px;border-radius:10px;background:#223c2b;border:1px solid #d7a846;margin:12px 0}
+#singboxCommon .sc-discount-note{font-size:13px;color:#ecd5a5;margin:5px 0}
+#singboxCommon .sc-btn.sc-discount{border-color:#ff2f92;color:#ffb2d6;background:transparent}
+.sc-discount-overlay{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.sc-discount-modal{box-sizing:border-box;width:min(100%,520px);max-height:92vh;overflow:auto;background:#06382b;border:1px solid #d7a846;border-radius:18px;color:#f4eddc;padding:24px;font:inherit}
+.sc-discount-modal h3{margin:0 0 12px;font-size:23px;color:#f0dcb5}
+.sc-discount-modal label{display:flex;flex-direction:column;gap:5px;margin:12px 0;color:#f4eddc}
+.sc-discount-modal input,.sc-discount-modal textarea{box-sizing:border-box;width:100%;font:inherit;font-size:16px;background:#fff;color:#111;border-radius:5px;padding:9px;border:1px solid #bdbdbd}
+.sc-discount-modal .sc-modal-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:16px}
+.sc-discount-modal button{font:inherit;min-height:42px;border-radius:10px;padding:9px 14px;cursor:pointer;border:1px solid #b39447;background:#0b4432;color:#f4eddc}
+.sc-discount-modal button.sc-save{background:#ff008c;color:#fff;border-color:#ff008c;font-weight:700}
+.sc-discount-modal button:disabled{opacity:.5;cursor:default}
+.sc-discount-modal .sc-discount-existing{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0;padding:8px;border:1px solid #536852;border-radius:8px}
+.sc-discount-modal .sc-discount-existing button{border-color:#ff2f92;color:#ffb2d6}
+
 /* Näkyy sekä Huoneet- että Yhteistila-näkymässä. */
 #singboxCommonCallPanel[hidden]{display:none!important}
 #singboxCommonCallPanel{padding:0;margin:15px 0 20px;color:#f0dcb5;font-family:inherit}
@@ -225,12 +239,22 @@ async function load(force=false){
   }
   lastLoading=true;
   try{
-    const data=await rpc('staff_common_dashboard',{p_device_uuid:uuid});
-    latest=Array.isArray(data?.orders)?data.orders:[];
-    // Kutsut käsitellään riippumatta siitä, kumpi välilehti on auki.
-    showCalls(Array.isArray(data?.calls)?data.calls:[]);
+    // Kutsut päivittyvät myös Huoneet-välilehdellä. Alennustiedot
+    // haetaan vain, kun Yhteistila on näkyvissä.
+    const dashboard=await rpc('staff_common_dashboard',{p_device_uuid:uuid});
+    latest=Array.isArray(dashboard?.orders)?dashboard.orders:[];
+    showCalls(Array.isArray(dashboard?.calls)?dashboard.calls:[]);
     if(!parent.hidden){
-      showOrders(latest);
+      let previews=null,discounts=null;
+      const results=await Promise.allSettled([
+        rpc('staff_get_order_discount_totals',{p_device_uuid:uuid}),
+        rpc('staff_get_item_discount_details',{p_device_uuid:uuid})
+      ]);
+      if(results[0].status==='fulfilled'&&Array.isArray(results[0].value))previews=results[0].value;
+      else console.error('Yhteistilan maksusummien haku epäonnistui:',results[0].reason);
+      if(results[1].status==='fulfilled'&&Array.isArray(results[1].value))discounts=results[1].value;
+      else console.error('Yhteistilan tuotealennusten haku epäonnistui:',results[1].reason);
+      showOrders(latest,previews,discounts);
       if(force)msg('Yhteistilan tiedot päivitetty.');
     }
   }catch(e){
@@ -238,10 +262,106 @@ async function load(force=false){
     if(!parent.hidden)showError('Tietojen haku epäonnistui: '+e.message);
     globalCalls.hidden=false;
     globalCalls.replaceChildren(el('div','sc-global-error','Yhteistilan kutsujen päivitys epäonnistui. Tarkista yhteys.'));
-  }
-  finally{lastLoading=false}
+  }finally{lastLoading=false}
 }
-function showOrders(list){
+
+// Sama tietokannan alennusfunktio kuin Huoneet-näkymässä.
+// Hintalasku tarkistetaan palvelimella ennen tallennusta.
+async function openCommonItemDiscount(item,existing,refresh){
+  const uuid=localStorage.getItem(KEY);
+  if(!uuid){showError('Yhdistä ensin henkilökuntatabletti');return}
+  const quantity=Number(item.delivered)||0;
+  const unit=Number(item.price);
+  const itemId=Number(item.id);
+  if(!Number.isSafeInteger(itemId)||itemId<=0||!Number.isInteger(quantity)||quantity<1||!Number.isFinite(unit)||unit<0){
+    showError('Tuotteen tiedot ovat virheelliset.');return;
+  }
+  const already=existing.reduce((sum,d)=>sum+Number(d.quantity||0),0);
+  const available=Math.max(0,quantity-already);
+  const overlay=el('div','sc-discount-overlay');
+  const modal=el('section','sc-discount-modal');
+  modal.setAttribute('role','dialog');
+  modal.setAttribute('aria-modal','true');
+  modal.setAttribute('aria-label','Tuotealennus');
+  const heading=el('h3','',`Tuotealennus · ${item.name||'Tuote'}`);
+  const info=el('p','',`Toimitettu ${quantity} kpl · ${money(unit)} / kpl`);
+  const form=el('form');
+  const countLabel=el('label','',`Alennettavien kappaleiden määrä (vapaana ${available} kpl)`);
+  const count=el('input');count.type='number';count.min='1';count.max=String(available);count.step='1';count.value='1';count.required=true;
+  const percentLabel=el('label','','Alennus (%)');
+  const percent=el('input');percent.type='number';percent.min='0.01';percent.max='100';percent.step='0.01';percent.value='50';percent.required=true;
+  const reasonLabel=el('label','','Alennuksen syy (3–500 merkkiä)');
+  const reason=el('textarea');reason.rows=2;reason.maxLength=500;reason.required=true;reason.placeholder='Esim. henkilökuntaetu';
+  countLabel.append(count);percentLabel.append(percent);reasonLabel.append(reason);
+  const preview=el('p','sc-discount-note');
+  const status=el('p','sc-discount-note');status.setAttribute('role','status');
+  const current=el('div');
+  const actions=el('div','sc-modal-actions');
+  const closeButton=el('button','','Sulje');closeButton.type='button';
+  const save=el('button','sc-save','Tallenna alennus');save.type='submit';
+  actions.append(closeButton,save);
+  form.append(countLabel,percentLabel,reasonLabel,preview,current,status,actions);
+  modal.append(heading,info,form);overlay.append(modal);document.body.append(overlay);
+  let busy=false;
+  const removeButtons=[];
+  function lock(value){busy=value;save.disabled=value||available===0;closeButton.disabled=value;removeButtons.forEach(x=>x.disabled=value)}
+  function close(){if(busy)return;document.removeEventListener('keydown',onKeydown);overlay.remove()}
+  function onKeydown(e){if(e.key==='Escape')close()}
+  document.addEventListener('keydown',onKeydown);
+  closeButton.addEventListener('click',close);
+  function check(){
+    const q=Number(count.value),p=Number(percent.value),r=reason.value.trim();
+    return Number.isInteger(q)&&q>0&&q<=available&&Number.isFinite(p)&&p>0&&p<=100&&
+      Math.abs(p*100-Math.round(p*100))<0.000001&&r.length>=3&&r.length<=500;
+  }
+  function renderPreview(){
+    const q=Number(count.value),p=Number(percent.value);
+    if(!Number.isInteger(q)||q<1||q>available||!Number.isFinite(p)||p<=0||p>100){
+      preview.textContent=available===0?'Kaikki toimitetut kappaleet on jo alennettu.':'Tarkista määrä ja alennusprosentti.';return;
+    }
+    const original=Math.round(unit*100)*q;
+    const deduction=Math.round(original*p/100);
+    preview.textContent=`${q} kpl: ${money(original/100)} → ${money((original-deduction)/100)}`;
+  }
+  count.addEventListener('input',renderPreview);percent.addEventListener('input',renderPreview);renderPreview();
+  if(existing.length){
+    current.append(el('strong','','Voimassa olevat alennukset'));
+    for(const d of existing){
+      const line=el('div','sc-discount-existing');
+      line.append(el('span','',`${d.quantity} kpl · −${d.discount_percent} % · ${d.reason} (−${money(d.discount_amount)})`));
+      const remove=el('button','','Poista alennus');remove.type='button';removeButtons.push(remove);
+      remove.addEventListener('click',async()=>{
+        if(busy)return;
+        const confirmed=await openStaffConfirm(`Poistetaanko ${d.discount_percent} % alennus (${d.quantity} kpl)?`,'Vahvista poisto');
+        if(!confirmed||busy)return;
+        lock(true);status.textContent='Poistetaan alennusta...';
+        try{
+          await rpc('staff_remove_item_discount',{p_device_uuid:uuid,p_discount_id:Number(d.discount_id)});
+          lock(false);close();msg('Tuotealennus poistettu.');await refresh();
+        }catch(e){console.error('Tuotealennuksen poisto epäonnistui:',e);status.textContent='Poisto epäonnistui: '+e.message;lock(false)}
+      });
+      line.append(remove);current.append(line);
+    }
+  }
+  if(available===0){save.disabled=true;status.textContent='Kaikki toimitetut kappaleet on jo alennettu.'}
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();if(busy)return;
+    if(!check()){status.textContent='Tarkista kappalemäärä, alennusprosentti ja selite (3–500 merkkiä).';return}
+    const q=Number(count.value),p=Number(percent.value),r=reason.value.trim();
+    const confirmed=await openStaffConfirm(`Annetaan ${p} % alennus ${q} kappaleelle tuotetta ${item.name||'Tuote'}?`,'Vahvista alennus');
+    if(!confirmed||busy)return;
+    lock(true);status.textContent='Tallennetaan alennusta...';
+    try{
+      await rpc('staff_set_item_discount',{
+        p_device_uuid:uuid,p_order_item_id:itemId,p_quantity:q,p_discount_percent:p,p_reason:r
+      });
+      lock(false);close();msg('Tuotealennus tallennettu.');await refresh();
+    }catch(err){console.error('Tuotealennuksen tallennus epäonnistui:',err);status.textContent='Tallennus epäonnistui: '+err.message;lock(false)}
+  });
+  count.focus();
+}
+
+function showOrders(list,previews,discounts){
   orders.replaceChildren();
   if(!list.length){orders.append(el('p','sc-quiet','Ei avoimia yhteistilan tilauksia.'));return}
   for(const o of list){
@@ -249,44 +369,68 @@ function showOrders(list){
     const top=el('div','sc-top');
     top.append(el('strong','sc-main',(o.table_name||'Pöytä')+' · Tilaus #'+o.id),el('span','sc-status',when(o.created_at)+' · '+(o.payment_status==='unpaid'?'Maksamatta':o.payment_status)));
     card.append(top);
-    let complete=true,deliveredSomething=false,total=0;
+    const preview=Array.isArray(previews)?previews.find(x=>Number(x.order_id)===Number(o.id)):null;
+    const safe=!!preview&&Array.isArray(discounts)&&Number.isFinite(Number(preview.final_amount))&&Number.isFinite(Number(preview.original_amount));
+    let complete=true,deliveredSomething=false;
+    const discountPresent=Array.isArray(discounts)&&discounts.some(d=>Number(d.order_id)===Number(o.id));
     for(const i of o.items||[]){
       const row=el('div','sc-row');
       const quantity=Number(i.quantity)||0,del=Number(i.delivered)||0,can=Number(i.cancelled)||0;
       const remaining=Math.max(0,quantity-del-can);
       if(remaining>0)complete=false;
       if(del>0)deliveredSomething=true;
-      total+=Math.max(0,quantity-can)*Number(i.price||0);
       const info=el('div');info.append(el('div','',i.name||'Tuote'),el('div','sc-detail',`Tilattu ${quantity} · Toimitettu ${del} · Peruutettu ${can} · ${money(i.price)} / kpl`));
       const actions=el('div','sc-actions');
       if(remaining){
         actions.append(btn('Toimita 1',()=>action('staff_common_update_item',{p_item_id:Number(i.id),p_action:'deliver',p_quantity:1},'Tuote toimitettu.')));
         actions.append(btn('Peruuta 1',async()=>{
-  const confirmed = await openStaffConfirm(
-    'Peruutetaanko yksi kappale?',
-    'Vahvista peruutus'
-  );
-  if(!confirmed)return;
-  return action('staff_common_update_item',{p_item_id:Number(i.id),p_action:'cancel',p_quantity:1},'Tuote peruutettu.');
-}));
+          const confirmed=await openStaffConfirm('Peruutetaanko yksi kappale?','Vahvista peruutus');
+          if(!confirmed)return;
+          return action('staff_common_update_item',{p_item_id:Number(i.id),p_action:'cancel',p_quantity:1},'Tuote peruutettu.');
+        }));
       }else actions.append(el('span','sc-detail','Käsitelty'));
+      if(del>0&&safe&&preview.fully_processed===true&&Number(preview.discount_percent||0)===0){
+        const itemDiscounts=discounts.filter(d=>Number(d.order_item_id)===Number(i.id));
+        const discountUnits=itemDiscounts.reduce((sum,d)=>sum+Number(d.quantity||0),0);
+        const discountEuro=itemDiscounts.reduce((sum,d)=>sum+Number(d.discount_amount||0),0);
+        const note=el('div','sc-discount-note',discountUnits>0?`${discountUnits} kpl alennettu · −${money(discountEuro)}`:'Ei tuotealennusta');
+        info.append(note);
+        actions.append(btn('TUOTEALENNUS',()=>openCommonItemDiscount(i,itemDiscounts,()=>load(true))));
+        actions.lastChild.classList.add('sc-discount');
+      }
       row.append(info,actions);card.append(row);
     }
-    const foot=el('div','sc-top');foot.append(el('strong','sc-main','Maksettavaa '+money(total)));
+    const foot=el('div','sc-top');
+    if(safe){
+      const value=Number(preview.final_amount);
+      foot.append(el('strong','sc-main',(complete?'Maksettavaa ':'Toimitettuja tuotteita ')+money(value)));
+      const original=Number(preview.original_amount);
+      if(discountPresent||Number(preview.discount_percent||0)>0){
+        foot.append(el('span','sc-discount-note',`Alkuperäinen ${money(original)} · alennus −${money(original-value)}`));
+      }
+    }else{
+      foot.append(el('strong','sc-main','Maksusummaa ei voitu tarkistaa'));
+    }
     const bottom=el('div','sc-actions');
     const pay=btn('Vahvista maksu lopussa',async()=>{
-  const confirmed = await openStaffConfirm(
-    'Onko asiakas maksanut tämän tilauksen?',
-    'Vahvista maksu'
-  );
-  if(!confirmed)return;
-  return action('staff_common_mark_paid',{p_order_id:Number(o.id)},'Maksu vahvistettu.');
-});
-        pay.classList.add('sc-paid');pay.disabled=!complete||!deliveredSomething;
+      // Haetaan ajantasainen palvelimelta laskettu maksusumma myös klikkaushetkellä.
+      const uuid=localStorage.getItem(KEY);
+      const all=await rpc('staff_get_order_discount_totals',{p_device_uuid:uuid});
+      const fresh=all.find(x=>Number(x.order_id)===Number(o.id));
+      if(!fresh||fresh.fully_processed!==true||
+         Math.round(Number(fresh.final_amount)*100)!==Math.round(Number(preview.final_amount)*100)){
+        showError('Maksusumma on muuttunut. Päivitä tilaus ennen maksunvahvistusta.');await load(true);return;
+      }
+      const confirmed=await openStaffConfirm(`Onko asiakas maksanut ${money(Number(fresh.final_amount))} tästä tilauksesta?`,'Vahvista maksu');
+      if(!confirmed)return;
+      return action('staff_common_mark_paid',{p_order_id:Number(o.id)},'Maksu vahvistettu.');
+    });
+    pay.classList.add('sc-paid');pay.disabled=!safe||!complete||!deliveredSomething||preview?.fully_processed!==true;
     bottom.append(pay);
-    if(!complete)bottom.append(el('span','sc-detail','Toimita tai peruuta kaikki tuotteet ennen maksun vahvistamista.'));
-    if(complete&&!deliveredSomething)bottom.append(el('span','sc-detail','Kaikki tuotteet on peruutettu: maksua ei voi vahvistaa.'));
-    card.append(foot,bottom);orders.append(card)
+    if(!safe)bottom.append(el('span','sc-detail','Maksusumman tai alennusten hakua ei voitu vahvistaa. Maksu on estetty turvallisuussyistä.'));
+    else if(!complete)bottom.append(el('span','sc-detail','Toimita tai peruuta kaikki tuotteet ennen maksun vahvistamista.'));
+    else if(!deliveredSomething)bottom.append(el('span','sc-detail','Kaikki tuotteet on peruutettu: maksua ei voi vahvistaa.'));
+    card.append(foot,bottom);orders.append(card);
   }
 }
 function showCalls(list){
