@@ -2755,34 +2755,10 @@ if (cancelledItems.length > 0) {
 
             bill.appendChild(total);
 
-            // Discount editing is only shown once the safe payment preview
-            // endpoint is deployed. Each order has its own discount.
-            if (previewsComplete) {
-                const sortedPreviews = [...groupPreviews].sort(
-                    (a, b) => Number(a.order_id) - Number(b.order_id)
-                );
-                for (const orderPreview of sortedPreviews) {
-                    const original = Number(orderPreview.original_amount);
-                    if (!(original > 0) || orderPreview.fully_processed !== true) continue;
-                    const row = document.createElement("div");
-                    row.className = "room-payment-box";
-                    row.style.marginTop = "8px";
-                    const amount = document.createElement("span");
-                    const discount = Number(orderPreview.discount_percent || 0);
-                    amount.textContent =
-                        `Tilaus #${orderPreview.order_id} · ` +
-                        `${discount} % alennus · ${staffEuro(Number(orderPreview.final_amount))}`;
-                    const discountButton = document.createElement("button");
-                    discountButton.type = "button";
-                    discountButton.className = "mark-order-delivered";
-                    discountButton.textContent = "MUOKKAA ALENNUSTA";
-                    discountButton.addEventListener("click", () =>
-                        showStaffOrderDiscountDialog(orderPreview)
-                    );
-                    row.append(amount, discountButton);
-                    bill.appendChild(row);
-                }
-            }
+            // Koko tilauksen alennus ei ole vielä käytössä.
+            // Piilotetaan sen painike ja suuri laatikko.
+            // Tuotekohtainen TUOTEALENNUS ja alennettu laskun loppusumma
+            // jäävät käyttöön entiseen tapaan.
 
 /* =====================================================
    DELIVER ALL PENDING ITEMS
