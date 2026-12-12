@@ -832,12 +832,10 @@ async function showStaffOrderDiscountDialog(order) {
             message.textContent = "Kirjoita alennuksen syy (3–500 merkkiä).";
             return;
         }
-        const payableCents = Math.round(original * (100 - percent));
-        const confirmed = await window.openStaffConfirm(
-            `Tallennetaanko tilaukselle #${order.order_id} ${percent} % alennus? Maksettava ${staffEuro(payableCents / 100)}.`,
-            "Vahvista alennus"
-        );
-        if (!confirmed) return;
+        // Tallennus tehdään suoraan TALLENNA ALENNUS -painikkeesta.
+        // Erillinen vahvistusikkuna jäi alennusikkunan taakse ja vaati
+        // virheellisesti PERUUTA-painikkeen painamisen ennen vahvistusta.
+        // Varsinainen tallennus tarkistaa vielä tilauksen ajantasaisuuden.
         busy = true;
         save.disabled = true;
         cancel.disabled = true;
