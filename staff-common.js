@@ -360,6 +360,98 @@ async function openCommonItemDiscount(item,existing,refresh){
   count.focus();
 }
 
+// Koko tuotetilauksen alennus: sama turvallinen RPC kuin Huoneet-näkymässä.
+// Tallennus suoraan yhdellä painalluksella ilman toista modaalista vahvistusta.
+async function openCommonOrderDiscount(order,refresh){
+  const uuid=localStorage.getItem(KEY);
+  if(!uuid){showError('Yhdistä ensin henkilökuntatabletti');return}
+  const orderId=Number(order.order_id);
+  const original=Number(order.original_amount);
+  if(!Number.isSafeInteger(orderId)||orderId<=0||
+     !Number.isFinite(original)||original<=0||order.fully_processed!==true){
+    showError('Tilauksen kaikki tuotteet on käsiteltävä ennen alennusta.');return;
+  }
+  const overlay=el('div','sc-discount-overlay');
+  const modal=el('section','sc-discount-modal');
+  modal.setAttribute('role','dialog');
+  modal.setAttribute('aria-modal','true');
+  modal.setAttribute('aria-label','Koko tilauksen alennus');
+  const heading=el('h3','',`Koko tilauksen #${orderId} alennus`);
+  const info=el('p','',`Alkuperäinen summa ${money(original)}`);
+  const form=el('form');
+  const percentLabel=el('label','','Alennus (%)');
+  const percent=el('input');percent.type='number';percent.min='0';percent.max='100';
+  percent.step='0.01';percent.required=true;
+  percent.value=String(order.discount_percent??0);
+  const reasonLabel=el('label','','Alennuksen syy (pakollinen, jos alennus yli 0 %)');
+  const reason=el('textarea');reason.rows=2;reason.maxLength=500;
+  reason.placeholder='Esim. ystäväalennus';reason.value=order.discount_reason||'';
+  percentLabel.append(percent);reasonLabel.append(reason);
+  const preview=el('p','sc-discount-note');
+  const status=el('p','sc-discount-note');status.setAttribute('role','status');
+  const actions=el('div','sc-modal-actions');
+  const closeButton=el('button','','Sulje');closeButton.type='button';
+  const save=el('button','sc-save','Tallenna alennus');save.type='submit';
+  actions.append(closeButton,save);
+  form.append(percentLabel,reasonLabel,preview,status,actions);
+  modal.append(heading,info,form);overlay.append(modal);document.body.append(overlay);
+  let busy=false;
+  function lock(value){busy=value;save.disabled=value;closeButton.disabled=value}
+  function close(){if(busy)return;document.removeEventListener('keydown',onKeydown);overlay.remove()}
+  function onKeydown(e){if(e.key==='Escape')close()}
+  document.addEventListener('keydown',onKeydown);
+  closeButton.addEventListener('click',close);
+  function validPercent(p){return Number.isFinite(p)&&p>=0&&p<=100&&
+    Math.abs(p*100-Math.round(p*100))<0.000001}
+  function renderPreview(){
+    const p=Number(percent.value);
+    if(percent.value.trim()===''||!validPercent(p)){
+      preview.textContent='Anna alennus välillä 0–100 % (enintään 2 desimaalia).';return;
+    }
+    const cents=Math.round(original*100);
+    const finalCents=Math.round(cents*(100-p)/100);
+    preview.textContent=`${money(original)} → maksettava ${money(finalCents/100)}`;
+  }
+  percent.addEventListener('input',renderPreview);renderPreview();
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();if(busy)return;
+    const p=Number(percent.value),r=reason.value.trim();
+    if(percent.value.trim()===''||!validPercent(p)){
+      status.textContent='Tarkista alennusprosentti (0–100 %).';return;
+    }
+    if(p>0&&(r.length<3||r.length>500)){
+      status.textContent='Kirjoita alennuksen syy (3–500 merkkiä).';return;
+    }
+    lock(true);status.textContent='Tarkistetaan tilauksen tiedot...';
+    try{
+      const [all,details]=await Promise.all([
+        rpc('staff_get_order_discount_totals',{p_device_uuid:uuid}),
+        rpc('staff_get_item_discount_details',{p_device_uuid:uuid})
+      ]);
+      if(!Array.isArray(all)||!Array.isArray(details))throw Error('Tilauksen tarkistus epäonnistui');
+      const fresh=all.find(x=>Number(x.order_id)===orderId);
+      if(!fresh||fresh.fully_processed!==true||
+         details.some(d=>Number(d.order_id)===orderId)||
+         Math.round(Number(fresh.original_amount)*100)!==Math.round(original*100)||
+         Number(fresh.discount_percent||0)!==Number(order.discount_percent||0)||
+         String(fresh.discount_reason||'')!==String(order.discount_reason||'')){
+        throw Error('Tilauksen tiedot ovat muuttuneet. Sulje ikkuna ja päivitä tilaukset.');
+      }
+      status.textContent='Tallennetaan alennusta...';
+      await rpc('staff_set_order_discount',{
+        p_device_uuid:uuid,p_order_id:orderId,
+        p_discount_percent:p,p_reason:p===0?null:r
+      });
+      lock(false);close();msg('Koko tilauksen alennus tallennettu.');await refresh();
+    }catch(err){
+      console.error('Koko tilauksen alennuksen tallennus epäonnistui:',err);
+      status.textContent='Tallennus epäonnistui: '+err.message;
+      lock(false);
+    }
+  });
+  percent.focus();
+}
+
 function showOrders(list,previews,discounts){
   orders.replaceChildren();
   if(!list.length){orders.append(el('p','sc-quiet','Ei avoimia yhteistilan tilauksia.'));return}
@@ -411,6 +503,18 @@ function showOrders(list,previews,discounts){
       foot.append(el('strong','sc-main','Maksusummaa ei voitu tarkistaa'));
     }
     const bottom=el('div','sc-actions');
+    // Koko tilauksen alennus on mahdollinen vain ilman tuotealennuksia.
+    // Myös aiemmin annettua koko tilauksen alennusta voi muuttaa tai poistaa (0 %).
+    if(safe&&complete&&deliveredSomething&&preview.fully_processed===true&&
+       Number(preview.original_amount)>0&&!discountPresent&&o.payment_status==='unpaid'){
+      const hasWholeDiscount=Number(preview.discount_percent||0)>0;
+      const orderDiscountButton=btn(
+        hasWholeDiscount?'MUOKKAA KOKO TILAUKSEN ALENNUSTA':'KOKO TILAUKSEN ALENNUS',
+        ()=>openCommonOrderDiscount(preview,()=>load(true))
+      );
+      orderDiscountButton.classList.add('sc-discount');
+      bottom.append(orderDiscountButton);
+    }
     const pay=btn('Vahvista maksu lopussa',async()=>{
       // Haetaan ajantasainen palvelimelta laskettu maksusumma myös klikkaushetkellä.
       const uuid=localStorage.getItem(KEY);
