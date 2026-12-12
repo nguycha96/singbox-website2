@@ -348,8 +348,7 @@ async function openCommonItemDiscount(item,existing,refresh){
     e.preventDefault();if(busy)return;
     if(!check()){status.textContent='Tarkista kappalemäärä, alennusprosentti ja selite (3–500 merkkiä).';return}
     const q=Number(count.value),p=Number(percent.value),r=reason.value.trim();
-    const confirmed=await openStaffConfirm(`Annetaan ${p} % alennus ${q} kappaleelle tuotetta ${item.name||'Tuote'}?`,'Vahvista alennus');
-    if(!confirmed||busy)return;
+    // Tallennetaan suoraan tästä painikkeesta ilman päällekkäistä vahvistusikkunaa.
     lock(true);status.textContent='Tallennetaan alennusta...';
     try{
       await rpc('staff_set_item_discount',{
