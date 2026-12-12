@@ -1085,11 +1085,8 @@ async function showStaffItemDiscountPreview(item, currentDiscounts = []) {
         const count = Number(quantityInput.value);
         const percent = Number(percentInput.value);
         const reason = reasonInput.value.trim();
-        const confirmed = await window.openStaffConfirm(
-            `Annetaan ${percent} % alennus ${count} kappaleelle tuotetta ${item.productName}?`,
-            "Vahvista tuotealennus"
-        );
-        if (!confirmed || busy) return;
+        // Alennus tallennetaan suoraan tästä painikkeesta.
+        // Erillinen vahvistusikkuna jäisi avoimen alennusikkunan taakse.
         busy = true;
         setBusy(true);
         message.textContent = "Tallennetaan alennusta...";
