@@ -794,10 +794,8 @@ async function showStaffOrderDiscountDialog(order) {
     save.type = "submit";
     save.className = "staff-modal-confirm";
     save.textContent = "TALLENNA ALENNUS";
-    // Tallennus avataan vasta, kun alennus-RPC:n käyttöoikeus on turvallisesti myönnetty.
-    save.disabled = true;
-    save.title = "Alennusten tallennus ei ole vielä käytössä";
-    message.textContent = "Alennuksen tallennus avataan seuraavassa vaiheessa.";
+    // Käyttöoikeus on avattu; tietokanta tarkistaa henkilökuntalaitteen.
+    save.disabled = false;
     actions.append(cancel, save);
     form.append(percentLabel, reasonLabel, preview, message, actions);
     modal.append(eyebrow, heading, form);
@@ -843,8 +841,27 @@ async function showStaffOrderDiscountDialog(order) {
         busy = true;
         save.disabled = true;
         cancel.disabled = true;
-        message.textContent = "Tallennetaan...";
+        message.textContent = "Tarkistetaan tilauksen tiedot...";
         try {
+            const [latestPreviewResponse, latestDiscountsResponse] = await Promise.all([
+                staffSupabaseClient.rpc('staff_get_order_discount_totals', { p_device_uuid: deviceUuid }),
+                staffSupabaseClient.rpc('staff_get_item_discount_details', { p_device_uuid: deviceUuid })
+            ]);
+            if (latestPreviewResponse.error || latestDiscountsResponse.error ||
+                !Array.isArray(latestPreviewResponse.data) ||
+                !Array.isArray(latestDiscountsResponse.data)) {
+                throw new Error('Tilauksen tietoja ei voitu tarkistaa');
+            }
+            const latestOrder = latestPreviewResponse.data.find(
+                row => Number(row.order_id) === Number(order.order_id)
+            );
+            if (!latestOrder || latestOrder.fully_processed !== true ||
+                latestDiscountsResponse.data.some(d => Number(d.order_id) === Number(order.order_id)) ||
+                Math.round(Number(latestOrder.original_amount) * 100) !== Math.round(original * 100) ||
+                Number(latestOrder.discount_percent || 0) !== Number(order.discount_percent || 0)) {
+                throw new Error('Tilauksen tila on muuttunut');
+            }
+            message.textContent = "Tallennetaan...";
             const { error } = await staffSupabaseClient.rpc("staff_set_order_discount", {
                 p_device_uuid: deviceUuid,
                 p_order_id: Number(order.order_id),
@@ -1219,6 +1236,7 @@ async function loadRooms(force = false) {
 // mistaking pre-discount totals for amounts due.
 let staffOrderPaymentPreviews = null;
 let staffItemDiscountDetails = [];
+let staffItemDiscountDetailsLoaded = false;
 
 let roomOrders = [];
 
@@ -1268,6 +1286,7 @@ if (deviceUuid) {
 
 // Read existing per-item discounts without opening any write permissions.
 staffItemDiscountDetails = [];
+staffItemDiscountDetailsLoaded = false;
 if (deviceUuid) {
     const { data: discounts, error: detailsError } =
         await staffSupabaseClient.rpc(
@@ -1276,6 +1295,7 @@ if (deviceUuid) {
         );
     if (!detailsError && Array.isArray(discounts)) {
         staffItemDiscountDetails = discounts;
+        staffItemDiscountDetailsLoaded = true;
     } else if (detailsError) {
         console.error("Could not read item discount details:", detailsError);
     }
@@ -1868,6 +1888,7 @@ if (!group.orderItems) {
 
 group.orderItems.push({
     orderItemId: Number(order.order_item_id),
+    orderId: Number(order.order_id),
     productId: Number(order.product_id),
     productName: order.product_name,
     quantity: Number(order.quantity),
@@ -2649,6 +2670,11 @@ function renderGroupedRows(
                     x => Number(x.orderItemId) === Number(entry.orderItemId)
                 );
                 if (!sourceItem) continue;
+                // Tuotekohtainen ja koko tilauksen alennus ovat vaihtoehtoja.
+                const sourcePreview = groupPreviews.find(
+                    p => Number(p.order_id) === Number(sourceItem.orderId)
+                );
+                if (Number(sourcePreview?.discount_percent || 0) > 0) continue;
                 const discounts = staffItemDiscountDetails.filter(
                     d => Number(d.order_item_id) === Number(entry.orderItemId)
                 );
@@ -2755,10 +2781,36 @@ if (cancelledItems.length > 0) {
 
             bill.appendChild(total);
 
-            // Koko tilauksen alennus ei ole vielä käytössä.
-            // Piilotetaan sen painike ja suuri laatikko.
-            // Tuotekohtainen TUOTEALENNUS ja alennettu laskun loppusumma
-            // jäävät käyttöön entiseen tapaan.
+            // Koko tilauksen alennus: näytetään vain, jos tilauksessa
+            // ei ole tuotekohtaisia alennuksia. Jo annettua koko tilauksen
+            // alennusta voi muuttaa tai poistaa asettamalla prosentiksi 0.
+            if (previewsComplete && staffItemDiscountDetailsLoaded) {
+                const sortedPreviews = [...groupPreviews].sort(
+                    (a, b) => Number(a.order_id) - Number(b.order_id)
+                );
+                for (const orderPreview of sortedPreviews) {
+                    const orderId = Number(orderPreview.order_id);
+                    const hasItemDiscount = staffItemDiscountDetails.some(
+                        d => Number(d.order_id) === orderId
+                    );
+                    if (hasItemDiscount ||
+                        !(Number(orderPreview.original_amount) > 0) ||
+                        orderPreview.fully_processed !== true) continue;
+
+                    const discount = Number(orderPreview.discount_percent || 0);
+                    const discountButton = document.createElement('button');
+                    discountButton.type = 'button';
+                    discountButton.className = 'mark-order-delivered';
+                    discountButton.style.marginTop = '8px';
+                    discountButton.textContent = discount > 0
+                        ? `KOKO TILAUKSEN ALENNUS · ${discount} % · MUOKKAA`
+                        : 'KOKO TILAUKSEN ALENNUS';
+                    discountButton.addEventListener('click', () =>
+                        showStaffOrderDiscountDialog(orderPreview)
+                    );
+                    bill.appendChild(discountButton);
+                }
+            }
 
 /* =====================================================
    DELIVER ALL PENDING ITEMS
