@@ -164,7 +164,7 @@
    testPollBusy=true;const g=generation;
    try{const data=await testRPC("status");if(g!==generation||!isTestUser()||page!=="pass")return;
      const previous=testStamps;testStamps=Number(data.stamps)||0;paintPass();
-     if(testLoaded&&testStamps>previous)clearTestCode("Uusi testileima tallennettu!","success");
+     if(testLoaded&&testStamps>previous){const added=testStamps-previous;clearTestCode(added===1?"1 testileima tallennettu!":added+" testileimaa tallennettu!","success");}
      testLoaded=true;
    }catch(e){if(g===generation&&page==="pass")qrTell(explain(e),"error");}
    finally{testPollBusy=false;}

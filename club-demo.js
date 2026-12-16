@@ -1,7 +1,9 @@
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
-  const staffMode = new URLSearchParams(location.search).get("view") === "staff";
+  const params=new URLSearchParams(location.search);
+  const staffMode=params.get("view")==="staff", tabletMode=staffMode&&params.get("tablet")==="1";
+  const deviceKey="singbox-staff-device-uuid";
   const prefix = "SINGBOX-DEMO:";
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const messages = {
@@ -9,22 +11,31 @@
     expired: "Hylätty – QR-koodi on vanhentunut. Pyydä asiakkaalta uusi koodi.",
     invalid: "Hylätty – testikoodi on virheellinen tai kuuluu toiselle testitilille.",
     purchase_used: "Hylätty – tästä testiostoksesta on jo annettu leima.",
-    purchase_required: "Anna testiostoksen tunniste muodossa TEST-…."
+    purchase_required: "Valitse testivaraus.",
+    booking_required: "Valitse varaus. Jos käytät vanhaa testisivua, päivitä se.",
+    booking_unpaid: "Leimoja ei voi myöntää maksamattomasta tai perutusta varauksesta.",
+    booking_short: "Varauksessa ei ole täyttä karaoketuntia.",
+    device_required: "Avaa Club paritetun työntekijätabletin kautta.",
+    device_revoked: "Tabletin paritus ei ole enää voimassa."
   };
   let supa, session = null, activeCode = null, inspectedToken = null, deadline = 0, staffDeadline = 0;
   let polling = null, ticker = null, camera = null, cameraBusy = false, scanBusy = false, grantBusy = false, pollBusy = false, issueBusy = false;
-  let stamps = 0, revision = 0;
+  let stamps = 0, revision = 0, bookings=[], inspectedBooking=null, inspectedQuantity=0;
   let cameraEpoch=0, frameTimer=null, detector=null, frameCanvas=null, frameCtx=null, readStarted=0, lastScanHint="";
   const tell = (id, message, kind = "info") => {
     const el = $(id); el.textContent = message || ""; el.className = "message " + kind; el.hidden = !message;
   };
   const errorText = err => {
-    if (err?.code === "42501") return "Testi on käytettävissä vain hallintapaneelin ylläpitäjätunnuksella.";
+    if (err?.code === "42501") return staffMode?"Clubin leimaamisoikeus puuttuu. Pyydä ylläpitäjää tarkistamaan oikeutesi.":"Testi on käytettävissä vain hallintapaneelin ylläpitäjätunnuksella.";
     if (err?.message?.includes("Invalid login credentials")) return "Sähköposti tai salasana on väärä.";
     return "Toiminto ei onnistunut. Tarkista verkkoyhteys ja kirjaudu tarvittaessa uudelleen.";
   };
   async function rpc(action, token = null, purchase = null) {
-    const { data, error } = await supa.rpc("singbox_club_demo_action", {p_action:action,p_token:token,p_purchase_ref:purchase});
+    const device=staffMode?localStorage.getItem(deviceKey):null;
+    if(tabletMode&&!device)return {ok:false,reason:"device_required"};
+    const { data, error } = staffMode
+      ? await supa.rpc("singbox_club_demo_staff_booking",{p_action:action,p_token:token,p_booking_id:purchase,p_device_uuid:device})
+      : await supa.rpc("singbox_club_demo_action",{p_action:action,p_token:token,p_purchase_ref:purchase});
     if (error) throw error;
     if (!data || typeof data.ok !== "boolean") throw new Error("Missing response");
     return data;
@@ -76,7 +87,7 @@
     try{
       const data=await rpc("status"); if(generation!==revision)return;
       const previous=stamps;drawPass(data.stamps);
-      if(stamps>previous)clearQR("Uusi testileima tallennettu!","success");
+      if(stamps>previous)clearQR((stamps-previous)+" "+((stamps-previous)===1?"testileima tallennettu!":"testileimaa tallennettu!"),"success");
     }catch(error){if(generation===revision)tell("customerMessage",errorText(error),"error");}
     finally{pollBusy=false;}
   }
@@ -104,8 +115,39 @@
     const token=value.startsWith(prefix)?value.slice(prefix.length):value;
     return uuidPattern.test(token)?token.toLowerCase():null;
   }
-  function setNewPurchase(){
-    $("purchaseRef").value="TEST-"+crypto.randomUUID().slice(0,8).toUpperCase();
+  const quantityText=n=>Number(n)===1?"1 testileima":Number(n)+" testileimaa";
+  const eligible=b=>!!b&&b.payment_status==="paid"&&b.status==="confirmed"&&!b.used&&Number(b.quantity)>0;
+  const selectedBooking=()=>bookings.find(b=>b.id===$("bookingSelect").value);
+  function updateBookingControls(){
+    const b=selectedBooking(),ready=eligible(b);
+    $("cameraStart").disabled=!ready||cameraBusy;
+    $("checkCode").disabled=!ready||scanBusy;
+    tell("bookingSummary",ready?quantityText(b.quantity)+" varauksen "+(Number(b.minutes)/60).toLocaleString("fi-FI")+" tunnista.":"Valitse maksettu, vielä leimaamaton testivaraus.","info");
+    return ready;
+  }
+  async function loadBookings(action="list"){
+    const generation=revision;
+    $("refreshBookings").disabled=true;$("newSamples").disabled=true;
+    try{
+      const data=await rpc(action);
+      if(generation!==revision)return false;
+      if(!data.ok)throw Object.assign(new Error(messages[data.reason]||"Varauksia ei saatu haettua."),{userMessage:messages[data.reason]});
+      const old=$("bookingSelect").value;
+      bookings=Array.isArray(data.bookings)?data.bookings:[];
+      const select=$("bookingSelect");select.replaceChildren();
+      const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Valitse testivaraus";select.append(placeholder);
+      for(const b of bookings){
+        const option=document.createElement("option");option.value=b.id;
+        const state=b.used?" · Leimattu":b.status!=="confirmed"?" · Peruttu":b.payment_status!=="paid"?" · Maksamatta":Number(b.quantity)<1?" · Ei täyttä tuntia":" · "+quantityText(b.quantity);
+        option.textContent=b.label+state+" · "+b.id.slice(0,6);option.disabled=!eligible(b);select.append(option);
+      }
+      select.value=eligible(bookings.find(b=>b.id===old))?old:"";select.disabled=false;
+      $("newSamples").hidden=!data.admin;
+      updateBookingControls();
+      if(!bookings.some(eligible))tell("bookingSummary",data.admin?"Ei vapaita testivarauksia. Valitse Luo testivarauksia.":"Ei vapaita testivarauksia. Pyydä ylläpitäjää luomaan lisää.","info");
+      return true;
+    }catch(error){if(generation===revision){bookings=[];$("bookingSelect").disabled=true;updateBookingControls();tell("bookingSummary",error.userMessage||errorText(error),"error");}return false;}
+    finally{$("refreshBookings").disabled=false;$("newSamples").disabled=false;}
   }
   function scanTell(message,kind="info"){
     lastScanHint=message;tell("scanStatus",message,kind);
@@ -118,36 +160,39 @@
     if(stream)for(const track of stream.getTracks())track.stop();
     const video=$("scannerVideo");
     try{video.pause();video.srcObject=null;}catch{}
-    $("reader").hidden=true;$("cameraStart").hidden=false;$("cameraStart").disabled=false;$("cameraStop").hidden=true;
+    $("reader").hidden=true;$("cameraStart").hidden=false;$("cameraStart").disabled=staffMode&&!eligible(selectedBooking());$("cameraStop").hidden=true;
     if(announce)scanTell("Kamera suljettu. Avaa se uudelleen tai liitä testikoodi käsin.");
   }
   function resetInspection(){
-    inspectedToken=null;staffDeadline=0;$("grant").disabled=true;$("grant").textContent="Lisää 1 testileima →";$("confirmPanel").hidden=true;$("confirmPanel").classList.remove("ready");
+    inspectedToken=null;inspectedBooking=null;inspectedQuantity=0;staffDeadline=0;$("grant").disabled=true;$("grant").textContent="Lisää testileimat →";$("confirmPanel").hidden=true;$("confirmPanel").classList.remove("ready");
   }
   async function inspect(raw,source="manual"){
     if(scanBusy || grantBusy)return;
-    const token=parseToken(raw);
+    const token=parseToken(raw), b=selectedBooking();
     resetInspection();
+    if(!eligible(b)){scanTell("Valitse ensin maksettu testivaraus.","error");return;}
     if(!token){scanTell("Tämä ei ole kelvollinen SiNG BOXin testikoodi.","error");tell("staffMessage","Tämä ei ole kelvollinen SiNG BOXin testikoodi.","error");return;}
     scanBusy=true;$("checkCode").disabled=true;
     const generation=revision;
     scanTell(source==="camera"?"QR-koodi luettu! Tarkistetaan koodia…":"Tarkistetaan testikoodia…");
     tell("staffMessage","Tarkistetaan koodia…");
     try{
-      const data=await rpc("inspect",token);
-      if(generation!==revision)return;
+      const data=await rpc("inspect",token,b.id);
+      if(generation!==revision||selectedBooking()?.id!==b.id)return;
       if(!data.ok){
         const message=messages[data.reason]||"Koodi hylättiin.";
         scanTell(message,"error");tell("staffMessage",message,"error");return;
       }
-      inspectedToken=token;staffDeadline=performance.now()+Math.max(0,Date.parse(data.expires_at)-Date.parse(data.server_now)-1000);
+      inspectedToken=token;inspectedBooking=b.id;inspectedQuantity=Number(data.quantity);if(!Number.isInteger(inspectedQuantity)||inspectedQuantity<1||data.booking_id!==b.id){resetInspection();throw new Error("Invalid booking response");}staffDeadline=performance.now()+Math.max(0,Date.parse(data.expires_at)-Date.parse(data.server_now)-1000);
       $("grant").disabled=false;$("confirmPanel").hidden=false;$("confirmPanel").classList.add("ready");
-      const message="QR-koodi tunnistettu. Paina Lisää 1 testileima.";
+      const message="QR-koodi tunnistettu. Vahvista "+quantityText(inspectedQuantity)+".";
+      $("confirmText").textContent=b.label+" · "+quantityText(inspectedQuantity)+". Leimoja ei ole vielä myönnetty.";
+      $("grant").textContent="Lisää "+quantityText(inspectedQuantity)+" →";
       scanTell(message,"success");
       tell("staffMessage","Asiakkaalla on nyt "+data.stamps+" testileimaa. Uutta leimaa ei ole vielä lisätty.","info");tick();
       if(source==="camera"&&inspectedToken)$("grant").scrollIntoView?.({behavior:"smooth",block:"nearest"});
     }catch(error){if(generation===revision){const message=errorText(error);scanTell(message,"error");tell("staffMessage",message,"error");}}
-    finally{scanBusy=false;$("checkCode").disabled=false;}
+    finally{scanBusy=false;updateBookingControls();}
   }
   function cameraError(error){
     if(["NotAllowedError","PermissionDeniedError","SecurityError"].includes(error?.name))return "Kameran käyttö estettiin. Salli kamera selaimen sivustoasetuksista ja kokeile uudelleen.";
@@ -199,6 +244,7 @@
   }
   async function startCamera(){
     if(cameraBusy||camera||scanBusy||grantBusy)return;
+    if(!eligible(selectedBooking())){scanTell("Valitse ensin maksettu testivaraus.","error");return;}
     resetInspection();tell("staffMessage","");
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){
       scanTell("Kameran käyttö ei ole tässä selaimessa mahdollista. Avaa testisivu suoraan HTTPS-osoitteesta Chromessa tai Safarissa.","error");return;
@@ -231,34 +277,30 @@
     }catch(error){
       if(epoch!==cameraEpoch)return;
       await stopCamera();scanTell(cameraError(error),"error");
-    }finally{if(epoch===cameraEpoch){cameraBusy=false;$("cameraStart").disabled=false;}}
+    }finally{if(epoch===cameraEpoch){cameraBusy=false;updateBookingControls();}}
   }
   async function grant(){
     if(grantBusy)return;
-    if(!inspectedToken||!remaining(staffDeadline)){
+    if(!inspectedToken||!inspectedBooking||selectedBooking()?.id!==inspectedBooking||!remaining(staffDeadline)){
       resetInspection();scanTell(messages.expired,"error");tell("staffMessage",messages.expired,"error");return;
     }
-    const generation=revision, token=inspectedToken;
-    grantBusy=true;$("grant").disabled=true;$("grant").textContent="Tallennetaan leimaa…";
+    const generation=revision, token=inspectedToken, booking=inspectedBooking;
+    grantBusy=true;$("bookingSelect").disabled=true;$("newSamples").disabled=true;$("refreshBookings").disabled=true;$("grant").disabled=true;$("grant").textContent="Tallennetaan leimaa…";
     scanTell("Tallennetaan testileimaa tietokantaan…");
     tell("staffMessage","");
     try{
-      const data=await rpc("grant",token,$("purchaseRef").value.trim());
+      const data=await rpc("grant",token,booking);
       if(generation!==revision)return;
       if(!data.ok){
         const message=messages[data.reason]||"Leimaa ei voitu lisätä.";
         scanTell(message,"error");tell("staffMessage",message,"error");
-        if(["purchase_used","purchase_required"].includes(data.reason) && remaining(staffDeadline)){
-          $("grant").disabled=false;$("grant").textContent="Lisää 1 testileima →";
-          $("confirmPanel").querySelector("details").open=true;
-        }else resetInspection();
+        resetInspection();await loadBookings();
         return;
       }
       resetInspection();
-      scanTell("✓ 1 testileima tallennettu! Asiakkaalla nyt "+data.stamps+" testileimaa.","success");
-      tell("staffMessage","Leima päivittyy asiakkaan passiin automaattisesti. Voit avata QR-lukijan seuraavaa testiostosta varten.","success");
-      // Generate a new reference only after the current simulated purchase was saved.
-      setNewPurchase();
+      scanTell("✓ "+quantityText(data.quantity)+" tallennettu! Asiakkaalla nyt "+data.stamps+" testileimaa.","success");
+      tell("staffMessage","Leimat päivittyvät asiakkaan passiin automaattisesti. Valitse seuraava testivaraus.","success");
+      $("bookingSelect").value="";await loadBookings();
     }catch(error){
       if(generation===revision){
         resetInspection();
@@ -266,7 +308,7 @@
         scanTell(message,"error");tell("staffMessage",message,"error");
       }
     }
-    finally{grantBusy=false;}
+    finally{grantBusy=false;$("bookingSelect").disabled=false;$("newSamples").disabled=false;$("refreshBookings").disabled=false;updateBookingControls();}
   }
   async function signedIn(s){
     const generation=++revision;session=s;
@@ -274,25 +316,25 @@
     if(ticker)clearInterval(ticker);
     await stopCamera();
     if(generation!==revision)return;
-    clearQR("");resetInspection();
+    clearQR("");resetInspection();bookings=[];$("bookingSelect").replaceChildren();
     $("login").hidden=true;$("customer").hidden=true;$("staff").hidden=true;$("logout").hidden=!session;
     tell("globalMessage","");
     if(!session){$("login").hidden=false;return;}
     try{
-      const data=await rpc("status");
-      if(generation!==revision)return;
-      if(staffMode){$("staff").hidden=false;setNewPurchase();tell("staffMessage","");}
-      else{$("customer").hidden=false;drawPass(data.stamps);$("issue").textContent="Näytä oma leimakoodi";tell("customerMessage","");polling=setInterval(refreshPass,2000);}
+      if(staffMode){$("staff").hidden=false;tell("staffMessage","");if(!await loadBookings()){return;}if(generation!==revision)return;}
+      else{const data=await rpc("status");if(generation!==revision)return;$("customer").hidden=false;drawPass(data.stamps);$("issue").textContent="Näytä oma leimakoodi";tell("customerMessage","");polling=setInterval(refreshPass,2000);}
       ticker=setInterval(tick,250);
     }catch(error){if(generation===revision){tell("globalMessage",errorText(error),"error");$("logout").hidden=false;}}
   }
   async function init(){
     $("demoRole").textContent=staffMode?"TYÖNTEKIJÄN QR-LUKIJAN TESTI":"ASIAKKAAN LEIMAPASSIN TESTI";
-    $("demoBrand").href=staffMode?"club/?view=staff":"club/";
+    $("demoBrand").href=tabletMode?"tablet_staff.html":staffMode?"club/?view=staff":"club/";
+    $("returnTablet").hidden=!tabletMode;
+    if(staffMode)$("loginHint").textContent=tabletMode?"Kirjaudu henkilökohtaisella työntekijätunnuksellasi. Ylläpitäjä voi testata ja luoda testivarauksia.":"Kirjaudu ylläpitäjätunnuksella. Työntekijät käyttävät paritettua tablettia.";
     if(!window.supabase?.createClient || !window.SINGBOX_REPORT_CONFIG){tell("globalMessage","Testin yhteys ei latautunut. Päivitä sivu.","error");return;}
     const config=window.SINGBOX_REPORT_CONFIG;
     // Dedicated local session; existing admin/staff site storage is untouched.
-    supa=window.supabase.createClient(config.supabaseUrl,config.publishableKey,{auth:{storageKey:staffMode?"singbox-club-staff-v2":"singbox-club-customer-v2",persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+    supa=window.supabase.createClient(config.supabaseUrl,config.publishableKey,{auth:{storageKey:staffMode?"singbox-club-staff-v2":"singbox-club-customer-v2",persistSession:!tabletMode,autoRefreshToken:true,detectSessionInUrl:false}});
     $("loginForm").addEventListener("submit",async e=>{
       e.preventDefault();$("loginSubmit").disabled=true;tell("globalMessage","");
       try{
@@ -316,7 +358,9 @@
     $("cameraStop").addEventListener("click",()=>stopCamera(true));
     $("checkCode").addEventListener("click",async()=>{if(camera||cameraBusy)await stopCamera();await inspect($("scanInput").value);});
     $("scanInput").addEventListener("input",resetInspection);
-    $("newPurchase").addEventListener("click",setNewPurchase);
+    $("bookingSelect").addEventListener("change",async()=>{resetInspection();await stopCamera();$("scanInput").value="";updateBookingControls();scanTell("Näytä asiakkaan tuore QR-koodi.");tell("staffMessage","");});
+    $("newSamples").addEventListener("click",async()=>{resetInspection();await stopCamera();await loadBookings("samples");});
+    $("refreshBookings").addEventListener("click",async()=>{resetInspection();await stopCamera();await loadBookings();});
     $("grant").addEventListener("click",grant);
     document.addEventListener("visibilitychange",()=>{if(!document.hidden){tick();refreshPass();}});
     window.addEventListener("pagehide",()=>{stopCamera();});

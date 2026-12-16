@@ -1216,3 +1216,6 @@ html body #singboxCommonCallPanel .sc-global-btn {
 body.staff-modal-open {
     overflow: hidden;
 }
+
+/* Club is separately authenticated and returns to the original tablet view. */
+.staff-view-switch{flex-wrap:wrap}.staff-club-link{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 20px;border:1px solid #d7a846;border-radius:999px;color:var(--cream);background:transparent;font:inherit;font-weight:600;text-decoration:none}.staff-club-link:hover{border-color:var(--pink)}.staff-club-link small{font-size:10px;color:#d7a846;text-transform:uppercase;letter-spacing:.08em}

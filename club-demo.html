@@ -10,18 +10,19 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="club-demo.css?v=4">
+  <link rel="stylesheet" href="club-demo.css?v=5">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script defer src="vendor/jsqr-1.4.0.js"></script>
   <script defer src="raportti-config.js"></script>
-  <script defer src="club-demo.js?v=4"></script>
+  <script defer src="club-demo.js?v=5"></script>
 </head>
 <body>
   <header class="top">
     <a class="brand" id="demoBrand" href="club/" aria-label="SiNG BOX Club">
       <span class="brand-main">SiNG BOX</span><span class="brand-sub">CLUB</span>
     </a>
+    <a class="outline small" id="returnTablet" href="tablet_staff.html" hidden>← Tabletti</a>
     <button class="outline small" id="logout" hidden>Kirjaudu ulos</button>
   </header>
   <main>
@@ -29,7 +30,7 @@
     <p class="test-label">SULJETTU TESTI · EI OIKEITA ETUJA</p>
     <section id="login" class="panel" hidden>
       <h1>Tervetuloa<span>.</span></h1>
-      <p>Kirjaudu molemmilla laitteilla nykyisellä hallintapaneelin ylläpitäjätunnuksellasi.</p>
+      <p id="loginHint">Kirjaudu hallintapaneelin ylläpitäjätunnuksellasi.</p>
       <form id="loginForm">
         <label>Sähköposti<input id="email" type="email" autocomplete="username" required></label>
         <label>Salasana<input id="password" type="password" autocomplete="current-password" required></label>
@@ -56,27 +57,32 @@
       <section class="panel compact-panel"><h2>Seuraavaksi Clubiin</h2><p>Kampanjat, uutiset ja oikeat kanta-asiakasedut lisätään erikseen. Tässä kokeilussa testataan leimoja.</p></section>
     </section>
     <section id="staff" hidden>
-      <h1>Lisää testileima<span>.</span></h1>
+      <h1>Lisää testileimat<span>.</span></h1>
       <section class="panel">
-        <h2>1. Skannaa asiakkaan koodi</h2>
-        <button id="cameraStart" class="pink full">Avaa QR-lukija</button>
+        <h2>1. Valitse testivaraus</h2>
+        <p>Yksi leima per täysi maksettu karaoketunti. Nämä ovat kuvitteellisia testivarauksia, eivät oikeita myyntejä.</p>
+        <label for="bookingSelect">Varaus</label>
+        <select id="bookingSelect" disabled><option value="">Valitse testivaraus</option></select>
+        <p id="bookingSummary" class="message info" role="status">Valitse varaus ennen QR-koodin lukemista.</p>
+        <div class="booking-actions"><button type="button" class="outline" id="refreshBookings">Päivitä varaukset</button><button type="button" class="outline" id="newSamples" hidden>Luo testivarauksia</button></div>
+      </section>
+      <section class="panel">
+        <h2>2. Skannaa asiakkaan koodi</h2>
+        <button id="cameraStart" class="pink full" disabled>Avaa QR-lukija</button>
         <button id="cameraStop" class="outline full" hidden>Sulje kamera</button>
         <div id="reader" hidden><video id="scannerVideo" playsinline muted autoplay aria-label="QR-lukijan kamera"></video><div class="scan-target" aria-hidden="true"></div></div>
-        <p id="scanStatus" class="message info" role="status" aria-live="polite">Avaa kamera ja näytä asiakkaan tuore QR-koodi.</p>
+        <p id="scanStatus" class="message info" role="status" aria-live="polite">Valitse ensin testivaraus.</p>
         <div id="confirmPanel" class="confirm-panel" hidden>
           <div class="confirm-head"><strong>Vahvista testiostos</strong><span id="staffSeconds" aria-live="off"></span></div>
-          <p>Asiakkaan koodi on tunnistettu. Leimaa ei ole vielä myönnetty.</p>
-          <button id="grant" class="pink full" disabled>Lisää 1 testileima →</button>
-          <details class="receipt-details"><summary>Testiostoksen tunniste</summary>
-            <label for="purchaseRef">Tunniste</label><div class="purchase-row"><input id="purchaseRef" autocomplete="off" spellcheck="false"><button class="outline" id="newPurchase">Uusi</button></div>
-          </details>
+          <p id="confirmText">Asiakkaan koodi on tunnistettu. Leimoja ei ole vielä myönnetty.</p>
+          <button id="grant" class="pink full" disabled>Lisää testileimat →</button>
         </div>
         <p id="staffMessage" role="status" aria-live="polite" class="message" hidden></p>
         <label class="manual-label" for="scanInput">Tai liitä testikoodi käsin</label>
         <input id="scanInput" placeholder="SINGBOX-DEMO:…" autocapitalize="off" autocomplete="off" spellcheck="false">
-        <button id="checkCode" class="outline full">Tarkista koodi</button>
+        <button id="checkCode" class="outline full" disabled>Tarkista koodi</button>
       </section>
-      <section class="panel compact-panel"><h2>Kokeile huijaustilannetta</h2><p>Skannaa jo käytetty koodi uudestaan tai odota, että koodi vanhenee. Järjestelmän pitää hylätä leima.</p></section>
+      <section class="panel compact-panel"><h2>Kokeile huijaustilannetta</h2><p>Jo leimattu varaus, maksamaton varaus, peruttu varaus ja käytetty tai vanhentunut QR-koodi eivät kelpaa.</p></section>
     </section>
     <noscript>Testi tarvitsee JavaScriptin.</noscript>
   </main>
