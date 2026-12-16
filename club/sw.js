@@ -1,4 +1,4 @@
-const CACHE="singbox-club-shell-v5";
+const CACHE="singbox-club-shell-v6";
 const root=new URL("./",self.location.href);
 const shell=["./","index.html","style.css?v=3","app.js?v=5","manifest.webmanifest","icon-192.png","icon-512.png"].map(p=>new URL(p,root).href);
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(shell)).then(()=>self.skipWaiting())));
