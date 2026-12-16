@@ -14,10 +14,15 @@
   const hours=s=>(Date.parse(s.ends_at)-Date.parse(s.starts_at))/3600000;
   const number=v=>new Intl.NumberFormat("fi-FI",{maximumFractionDigits:2}).format(v);
   const kindLabel={prefer:"Toivoo vuoroa",available:"Sopii",unavailable:"Ei voi"};
-  let root=null,rpc=null,info=null,periodId="",tab="plan",busy=false,version=0,dialog=null,invite=null,status="";
+  let root=null,rpc=null,info=null,periodId="",tab="plan",extraFilter="all",busy=false,version=0,dialog=null,invite=null,status="";
   const worker=id=>info?.employees.find(e=>String(e.id)===String(id));
   const period=()=>info?.periods.find(p=>String(p.id)===String(periodId));
   const selectedShifts=()=>info?.shifts.filter(s=>String(s.period_id)===String(periodId))||[];
+  const extra=()=>info?.extra_work||[];
+  const extraStatus={pending:"Odottaa vahvistusta",approved:"Vahvistettu",rejected:"Hylätty",withdrawn:"Peruttu"};
+  const extraClass={pending:"prefer",approved:"available",rejected:"off",withdrawn:"off"};
+  const extraSelected=p=>extra().filter(x=>x.status==="approved"&&local(x.starts_at).slice(0,10)>=p.starts_on&&local(x.starts_at).slice(0,10)<=p.ends_on);
+  const clockRange=x=>local(x.starts_at).slice(11,16)+"–"+local(x.ends_at).slice(11,16)+(local(x.starts_at).slice(0,10)!==local(x.ends_at).slice(0,10)?" +1":"");
   const prefs=()=>info?.preferences.filter(p=>String(p.period_id)===String(periodId))||[];
   function preferenceFor(id,d){return prefs().find(p=>String(p.employee_id)===String(id)&&p.pref_date===d);}
   function shiftConflict(s){
@@ -48,7 +53,7 @@
   function alertText(text,kind="error"){const n=H("p",text,kind);n.setAttribute("role",kind==="error"?"alert":"status");return n;}
   function addNav(header){
     const group=E("div","wf-tabs");
-    for(const [k,label] of [["plan","Työvuorot"],["employees","Työntekijät"]]){
+    for(const [k,label] of [["plan","Työvuorot"],["employees","Työntekijät"],["extra","Lisätyöt"+(extra().filter(x=>x.status==="pending").length?" ("+extra().filter(x=>x.status==="pending").length+")":"")]]){
       const b=btn(label,"wf-tab"+(tab===k?" selected":""),()=>{tab=k;render();});b.setAttribute("aria-pressed",String(tab===k));group.append(b);
     }
     const a=H("a","Työntekijän näkymä ↗","secondary compact");a.href="tyovuorot.html";a.target="_blank";a.rel="noopener";group.append(a);header.append(group);
@@ -60,7 +65,7 @@
     addNav(header);root.append(header);
     if(status)root.append(alertText(status));
     if(!info){root.append(H("p",busy?"Ladataan työvuoroja…":"Työvuorotietoja ei ole vielä ladattu.","wf-muted"));if(!busy)root.append(btn("Yritä uudelleen","secondary",load));return;}
-    if(tab==="employees")renderEmployees();else renderPlan();
+    if(tab==="employees")renderEmployees();else if(tab==="extra")renderExtra();else renderPlan();
   }
   function renderEmployees(){
     const heading=E("div","wf-section-head");heading.append(H("h2","Työntekijät"),btn("+ Lisää työntekijä","primary",()=>employeeDialog()));root.append(heading);
@@ -94,6 +99,39 @@
     try{await action("employee_active",{id:e.id,active:!e.active});if(token!==version)return;busy=false;await load();}
     catch(err){if(token===version){status=err.message;busy=false;render();}}
   }
+  function renderExtra(){
+    const heading=E("div","wf-section-head"),filter=E("select");
+    filter.setAttribute("aria-label","Lisätyöilmoitusten tila");
+    for(const [v,t] of [["all","Kaikki ilmoitukset"],["pending","Odottaa vahvistusta"],["approved","Vahvistettu"],["rejected","Hylätty"],["withdrawn","Peruttu"]])filter.append(new Option(t,v));
+    filter.value=extraFilter;filter.addEventListener("change",()=>{extraFilter=filter.value;render();});
+    heading.append(H("h2","Lisätyöilmoitukset"),filter);root.append(heading);
+    const panel=E("div","wf-panel"),pending=extra().filter(x=>x.status==="pending");
+    panel.append(H("p",pending.length+" odottaa vahvistusta · "+number(pending.reduce((a,x)=>a+hours(x),0))+" h","wf-muted"));
+    const list=extra().filter(x=>extraFilter==="all"||x.status===extraFilter).sort((a,b)=>(a.status==="pending"?0:1)-(b.status==="pending"?0:1)||Date.parse(b.starts_at)-Date.parse(a.starts_at));
+    if(!list.length)panel.append(H("p","Ei lisätyöilmoituksia tässä näkymässä.","wf-empty"));
+    for(const x of list){
+      const row=E("div","wf-extra-row"),details=E("div","wf-extra-details"),ops=E("div","wf-actions"),e=worker(x.employee_id);
+      details.append(H("strong",e?.name||"Työntekijä"),H("p",fmtDate(local(x.starts_at).slice(0,10))+" · "+clockRange(x)+" · "+number(hours(x))+" h"),H("span",extraStatus[x.status],"wf-chip "+extraClass[x.status]));
+      if(x.note)details.append(H("p",x.note,"worker-note"));
+      if(x.review_note)details.append(H("p","Päätöksen lisätieto: "+x.review_note,"wf-muted"));
+      if(x.reviewed_at)details.append(H("p","Käsitelty "+formatDT(x.reviewed_at),"wf-muted"));
+      if(x.status==="pending"){
+        const approve=btn("Hyväksy","primary compact",()=>approveExtra(x));approve.disabled=busy;
+        const reject=btn("Hylkää","secondary compact",()=>reviewExtraDialog(x,"reject"));reject.disabled=busy;ops.append(approve,reject);
+      }else if(x.status==="approved"){const revoke=btn("Peru vahvistus","secondary compact",()=>reviewExtraDialog(x,"revoke"));revoke.disabled=busy;ops.append(revoke);}
+      row.append(details,ops);panel.append(row);
+    }
+    root.append(panel);
+  }
+  async function approveExtra(x){
+    if(busy)return;const token=version;busy=true;render();
+    try{await rpc("singbox_workforce_extra_review",{p_id:x.id,p_decision:"approve",p_note:null});if(token!==version)return;busy=false;await load();}
+    catch(e){if(token===version){busy=false;status=e.message||"Hyväksyntä epäonnistui.";render();}}
+  }
+  function reviewExtraDialog(x,decision){
+    const revoke=decision==="revoke",note=makeField(revoke?"Perustelu":"Perustelu (valinnainen)","textarea","",{required:revoke,maxLength:500,help:"Näkyy työntekijälle."});
+    openForm(revoke?"Peru lisätyön vahvistus":"Hylkää lisätyö",[note],()=>rpc("singbox_workforce_extra_review",{p_id:x.id,p_decision:decision,p_note:note.input.value.trim()||null}));
+  }
   function renderPlan(){
     const controls=E("div","wf-periodbar");
     const select=E("select");select.setAttribute("aria-label","Työvuorojakso");
@@ -103,37 +141,41 @@
     controls.append(select,btn("+ Uusi jakso","primary",()=>periodDialog()));root.append(controls);
     const p=period();
     if(!p){root.append(H("p","Luo ensimmäinen kahden viikon jakso. Sen jälkeen työntekijät voivat ilmoittaa työvuorotoiveitaan.","wf-empty wf-panel"));return;}
-    const shifts=selectedShifts(),ps=prefs(),conflicts=shifts.filter(shiftConflict).length;
+    const shifts=selectedShifts(),adds=extraSelected(p),ps=prefs(),conflicts=shifts.filter(shiftConflict).length;
     const publication=p.published_at?(p.published_version===p.draft_version?"Julkaistu":"Julkaisuun on muutoksia"):"Luonnos";
     const top=E("div","wf-summary"),summary=E("div","wf-summary-info"),ops=E("div","wf-actions");
     summary.append(H("span",publication,"wf-chip "+(p.published_at&&p.published_version===p.draft_version?"available":"prefer")),
       H("strong",D.periodLabel(p.starts_on,p.ends_on)),H("p","Toiveiden määräaika: "+formatDT(p.preference_deadline),"wf-muted"),
       H("p",shifts.length+" vuoroa · "+number(shifts.reduce((a,s)=>a+hours(s),0))+" h · "+ps.length+" toivetta","wf-muted"));
+    if(adds.length)summary.append(H("p","Vahvistettu lisätyö: "+number(adds.reduce((a,x)=>a+hours(x),0))+" h","wf-extra-text"));
     if(p.published_at)summary.append(H("p","Viimeksi julkaistu: "+formatDT(p.published_at),"wf-muted"));
     if(conflicts)summary.append(H("p",conflicts+" vuoroa poikkeaa ilmoitetusta toiveesta.","wf-conflict-label"));
     if(!p.published_at)ops.append(btn("Muuta määräaikaa","secondary compact",()=>deadlineDialog(p)));
     const publish=btn(p.published_at?"Julkaise muutokset":"Julkaise työvuorolista","primary",()=>publishPeriod(p,conflicts));
     publish.disabled=busy||!!p.published_at&&p.published_version===p.draft_version;ops.append(publish);top.append(summary,ops);root.append(top);
-    const staff=info.employees.filter(e=>e.active||shifts.some(s=>String(s.employee_id)===String(e.id)));
+    const staff=info.employees.filter(e=>e.active||shifts.concat(adds).some(s=>String(s.employee_id)===String(e.id)));
     if(!staff.length){const empty=E("div","wf-panel wf-empty");empty.append(H("p","Lisää työntekijät ennen vuorojen suunnittelua."),btn("Lisää työntekijä","primary",()=>employeeDialog()));root.append(empty);return;}
     const sc=E("div","wf-calendar-scroll"),table=E("table","wf-calendar"),thead=E("thead"),tr=E("tr");
     tr.append(H("th","Työntekijä","wf-sticky"));
-    const dates=days(p);for(const d of dates){const th=E("th","wf-day"+(d===today()?" wf-today":""));th.append(H("span",weekday(d)),H("strong",fmtDate(d).slice(0,-5)));tr.append(th);}
+    const dates=days(p);for(const d of dates){const holiday=D.finnishHoliday(d),th=E("th","wf-day"+(d===today()?" wf-today":"")+(holiday?" wf-holiday":""));th.append(H("span",weekday(d)),H("strong",fmtDate(d).slice(0,-5)));if(holiday){th.append(H("small",holiday,"wf-holiday-name"));th.title=holiday+" – sunnuntai-/pyhätyö";}tr.append(th);}
     thead.append(tr);table.append(thead);const body=E("tbody");
     for(const e of staff){
-      const row=E("tr");const emp=E("th","wf-sticky");emp.scope="row";emp.append(H("strong",e.name),H("small",number(shifts.filter(s=>String(s.employee_id)===String(e.id)).reduce((a,s)=>a+hours(s),0))+" h"+(!e.active?" · ei käytössä":"")));row.append(emp);
+      const row=E("tr");const emp=E("th","wf-sticky");emp.scope="row";emp.append(H("strong",e.name),H("small",number(shifts.concat(adds).filter(s=>String(s.employee_id)===String(e.id)).reduce((a,s)=>a+hours(s),0))+" h"+(!e.active?" · ei käytössä":"")));row.append(emp);
       for(const d of dates){
-        const cell=E("td","wf-cell"),pref=preferenceFor(e.id,d);
+        const cell=E("td","wf-cell"+(D.finnishHoliday(d)?" wf-holiday-cell":"")),pref=preferenceFor(e.id,d);
         if(pref){const badge=E("div","wf-pref "+pref.kind);badge.append(H("strong",kindLabel[pref.kind]));if(pref.from_time)badge.append(H("small",pref.from_time.slice(0,5)+"–"+pref.until_time.slice(0,5)));if(pref.note)badge.append(H("small",pref.note,"wf-pref-note"));cell.append(badge);}
         const matches=shifts.filter(s=>String(s.employee_id)===String(e.id)&&local(s.starts_at).slice(0,10)===d);
         for(const s of matches){const a=local(s.starts_at),b=local(s.ends_at);const item=btn(a.slice(11,16)+"–"+b.slice(11,16)+(a.slice(0,10)!==b.slice(0,10)?" +1":"")+(shiftConflict(s)?" ⚠":""),"wf-shift"+(shiftConflict(s)?" conflict":""),()=>shiftDialog(p,e,d,s));if(s.label)item.append(H("small",s.label));item.title=s.note||"Muokkaa vuoroa";cell.append(item);}
+        for(const x of adds.filter(x=>String(x.employee_id)===String(e.id)&&local(x.starts_at).slice(0,10)===d)){
+          const item=btn(clockRange(x),"wf-shift wf-extra-shift",()=>{tab="extra";extraFilter="approved";render();});item.append(H("small","Lisätyö · vahvistettu"));cell.append(item);
+        }
         if(e.active){const add=btn("+ Vuoro","wf-add",()=>shiftDialog(p,e,d,null));add.setAttribute("aria-label","Lisää vuoro "+e.name+" "+fmtDate(d));cell.append(add);}
         row.append(cell);
       }
       body.append(row);
     }
     table.append(body);sc.append(table);root.append(sc);
-    const legend=E("div","wf-legend");legend.append(H("span","Toivoo vuoroa","wf-chip prefer"),H("span","Sopii","wf-chip available"),H("span","Ei voi","wf-chip unavailable"),H("span","⚠ Poikkeaa toiveesta","wf-conflict-label"));root.append(legend);
+    const legend=E("div","wf-legend");legend.append(H("span","Toivoo vuoroa","wf-chip prefer"),H("span","Sopii","wf-chip available"),H("span","Ei voi","wf-chip unavailable"),H("span","⚠ Poikkeaa toiveesta","wf-conflict-label"),H("span","Vahvistettu lisätyö","wf-chip available"),H("span","Sunnuntai / pyhäpäivä","wf-chip wf-holiday-chip"));root.append(legend);
   }
   async function publishPeriod(p,conflicts){
     if(busy)return;
@@ -245,6 +287,6 @@
   window.SingboxWorkforce={
     open(element,call){root=element;rpc=call;if(!info&&!busy)load();else render();},
     refresh:load,
-    reset(){version++;busy=false;info=null;status="";periodId="";tab="plan";closeDialog();if(invite){invite.querySelector("textarea").value="";invite.close();invite.remove();invite=null;}if(root)root.replaceChildren();root=null;rpc=null;}
+    reset(){version++;busy=false;info=null;status="";periodId="";tab="plan";extraFilter="all";closeDialog();if(invite){invite.querySelector("textarea").value="";invite.close();invite.remove();invite=null;}if(root)root.replaceChildren();root=null;rpc=null;}
   };
 })();

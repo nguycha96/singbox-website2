@@ -6,11 +6,11 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <title>SiNG BOX | Omat työvuorot</title>
   <link rel="stylesheet" href="hallinta.css?v=3">
-  <link rel="stylesheet" href="tyovuorot.css?v=2">
+  <link rel="stylesheet" href="tyovuorot.css?v=3">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script>
   <script defer src="raportti-config.js"></script>
-  <script defer src="tyovuorot-aika.js?v=2"></script>
-  <script defer src="tyovuorot.js?v=3"></script>
+  <script defer src="tyovuorot-aika.js?v=3"></script>
+  <script defer src="tyovuorot.js?v=4"></script>
 </head>
 <body>
   <section id="workerLogin" class="login-layout">
@@ -43,13 +43,38 @@
       <div class="wf-actions"><button type="button" class="secondary compact" id="workerPasswordChange">Vaihda salasana</button><button type="button" class="secondary compact" id="workerLogout">Kirjaudu ulos</button></div>
     </header>
     <div class="worker-content">
-      <div class="wf-heading worker-heading"><div><h1>Hei, <span id="workerName"></span><span class="accent">!</span></h1><p>Omat julkaistut työvuorosi ja työvuorotoiveesi.</p></div><button type="button" id="workerRefresh" class="secondary compact">↻ Päivitä</button></div>
+      <div class="wf-heading worker-heading"><div><h1>Hei, <span id="workerName"></span><span class="accent">!</span></h1><p>Omat työvuorosi, työvuorotoiveesi ja lisätyösi.</p></div><button type="button" id="workerRefresh" class="secondary compact">↻ Päivitä</button></div>
       <p class="error" id="workerError" role="alert" hidden></p><p class="notice" id="workerNotice" role="status" hidden></p>
-      <label class="worker-period-label" for="workerPeriod">Työvuorojakso</label><select id="workerPeriod"></select>
-      <section id="workerShifts" class="wf-panel worker-shifts"></section>
-      <section id="workerPreferences" class="wf-panel worker-preferences"></section>
+      <div class="wf-tabs worker-nav">
+        <button id="workerPlanTab" type="button" class="wf-tab selected" aria-pressed="true">Työvuorot</button>
+        <button id="workerHistoryTab" type="button" class="wf-tab" aria-pressed="false">Työhistoria ja lisätyöt</button>
+        <button id="workerExtraOpen" type="button" class="primary compact">+ Ilmoita lisätyö</button>
+      </div>
+      <div id="workerPlanPanel">
+        <label class="worker-period-label" for="workerPeriod">Työvuorojakso</label><select id="workerPeriod"></select>
+        <section id="workerShifts" class="wf-panel worker-shifts"></section>
+        <section id="workerPreferences" class="wf-panel worker-preferences"></section>
+      </div>
+      <section id="workerHistory" class="wf-panel worker-shifts" hidden></section>
     </div>
   </main>
+  <dialog id="workerExtraDialog" class="wf-dialog" aria-labelledby="workerExtraTitle">
+    <form id="workerExtraForm" class="wf-form">
+      <header class="dialog-header"><h2 id="workerExtraTitle">Ilmoita lisätyö</h2><button class="icon-btn" type="button" id="workerExtraClose" aria-label="Sulje">×</button></header>
+      <div class="dialog-scroll wf-form-content">
+        <p class="wf-muted">Ilmoita jo tehty työvuoron ulkopuolinen työaika. Työnantaja vahvistaa tunnit.</p>
+        <label class="wf-field"><span>Päivämäärä</span><input id="workerExtraDate" type="text" placeholder="pp.kk.vvvv" maxlength="10" autocomplete="off" required></label>
+        <div class="wf-extra-time-grid">
+          <label class="wf-field"><span>Alkaen</span><input id="workerExtraStart" type="text" placeholder="hh:mm" inputmode="numeric" maxlength="5" autocomplete="off" required></label>
+          <label class="wf-field"><span>Asti</span><input id="workerExtraEnd" type="text" placeholder="hh:mm" inputmode="numeric" maxlength="5" autocomplete="off" required></label>
+        </div>
+        <p class="wf-muted" id="workerExtraHint" aria-live="polite">Yön yli jatkuva lisätyö päättyy seuraavana päivänä.</p>
+        <label class="wf-field"><span>Lisätieto (valinnainen)</span><textarea id="workerExtraNote" rows="3" maxlength="500" placeholder="Mitä työtä teit?"></textarea></label>
+        <p class="error" id="workerExtraError" role="alert" hidden></p>
+      </div>
+      <footer class="dialog-footer"><div class="dialog-actions"><button id="workerExtraCancel" type="button" class="secondary">Peruuta</button><button id="workerExtraSave" type="submit" class="primary">Lähetä vahvistettavaksi</button></div></footer>
+    </form>
+  </dialog>
   <dialog id="workerPasswordDialog" aria-labelledby="workerPasswordTitle">
     <form id="workerPasswordForm" class="wf-form">
       <header class="dialog-header"><h2 id="workerPasswordTitle">Vaihda salasana</h2><button class="icon-btn" type="button" id="workerPasswordClose" aria-label="Sulje">×</button></header>

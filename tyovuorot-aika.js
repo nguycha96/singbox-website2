@@ -41,5 +41,25 @@
     const week=first.year===last.year&&first.week===last.week?String(first.week):first.week+"–"+last.week;
     return dates+" (vko "+week+")";
   }
-  window.SingboxDateTime=Object.freeze({formatDate,formatDateTime,parseDate,parseTime,parseDateTime,isoWeek,periodLabel});
+  // Suomen sunnuntait, kirkolliset juhlapäivät, itsenäisyys- ja vapunpäivä.
+  // Vain kalenterimerkintä, ei työehtosopimuksen mukaista palkanlaskentaa.
+  const holidayYears=new Map();
+  function finnishHoliday(iso){
+    const d=new Date(iso+"T00:00:00Z");
+    if(Number.isNaN(d.getTime()))return "";
+    const y=d.getUTCFullYear();
+    if(!holidayYears.has(y)){
+      const map=new Map(),add=(date,name)=>map.set(date.toISOString().slice(0,10),name);
+      for(const [m,day,name] of [[1,1,"Uudenvuodenpäivä"],[1,6,"Loppiainen"],[5,1,"Vapunpäivä"],[12,6,"Itsenäisyyspäivä"],[12,25,"Joulupäivä"],[12,26,"Tapaninpäivä"]])add(new Date(Date.UTC(y,m-1,day)),name);
+      // Gregorian Easter (Meeus/Jones/Butcher).
+      const a=y%19,b=Math.floor(y/100),c=y%100,e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-Math.floor(b/4)-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),month=Math.floor((h+l-7*m+114)/31),day=(h+l-7*m+114)%31+1;
+      for(const [offset,name] of [[-2,"Pitkäperjantai"],[0,"Pääsiäispäivä"],[1,"2. pääsiäispäivä"],[39,"Helatorstai"],[49,"Helluntai"]])add(new Date(Date.UTC(y,month-1,day+offset)),name);
+      for(const [month,day,name] of [[5,20,"Juhannuspäivä"],[9,31,"Pyhäinpäivä"]]){
+        const x=new Date(Date.UTC(y,month,day));x.setUTCDate(x.getUTCDate()+(6-x.getUTCDay()+7)%7);add(x,name);
+      }
+      holidayYears.set(y,map);
+    }
+    return holidayYears.get(y).get(iso)||(d.getUTCDay()===0?"Sunnuntai":"");
+  }
+  window.SingboxDateTime=Object.freeze({formatDate,formatDateTime,parseDate,parseTime,parseDateTime,isoWeek,periodLabel,finnishHoliday});
 })();
