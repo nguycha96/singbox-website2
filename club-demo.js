@@ -3,7 +3,8 @@
   const $ = id => document.getElementById(id);
   const params=new URLSearchParams(location.search);
   const staffMode=params.get("view")==="staff", tabletMode=staffMode&&params.get("tablet")==="1";
-  const deviceKey="singbox-staff-device-uuid";
+  const deviceKey="singbox-staff-device-uuid", pinSessionKey="singbox-tablet-club-pin-v1";
+  let pinSession=null,pinBusy=false;
   const prefix = "SINGBOX-DEMO:";
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const messages = {
@@ -16,7 +17,10 @@
     booking_unpaid: "Leimoja ei voi myöntää maksamattomasta tai perutusta varauksesta.",
     booking_short: "Varauksessa ei ole täyttä karaoketuntia.",
     device_required: "Avaa Club paritetun työntekijätabletin kautta.",
-    device_revoked: "Tabletin paritus ei ole enää voimassa."
+    device_revoked: "Tabletin paritus ei ole enää voimassa. Palaa tabletille ja parita laite.",
+    session_required: "Valitse työntekijä ja syötä PIN uudelleen.",
+    pin_invalid: "Nimi tai PIN-koodi on väärä.",
+    pin_locked: "Liian monta väärää yritystä. Kokeile uudelleen viiden minuutin kuluttua."
   };
   let supa, session = null, activeCode = null, inspectedToken = null, deadline = 0, staffDeadline = 0;
   let polling = null, ticker = null, camera = null, cameraBusy = false, scanBusy = false, grantBusy = false, pollBusy = false, issueBusy = false;
@@ -30,7 +34,80 @@
     if (err?.message?.includes("Invalid login credentials")) return "Sähköposti tai salasana on väärä.";
     return "Toiminto ei onnistunut. Tarkista verkkoyhteys ja kirjaudu tarvittaessa uudelleen.";
   };
+  async function pinRPC(action,extra={}){
+    const device=localStorage.getItem(deviceKey);
+    if(!device)return {ok:false,reason:"device_revoked"};
+    const {data,error}=await supa.rpc("singbox_tablet_pin_action",{
+      p_action:action,p_device_uuid:device,p_employee_id:null,p_pin:null,p_session:pinSession,p_booking_id:null,p_qr_token:null,...extra
+    });
+    if(error)throw error;
+    if(!data||typeof data.ok!=="boolean")throw new Error("Missing PIN response");
+    return data;
+  }
+  function storePin(value){
+    pinSession=value;
+    try{if(value)sessionStorage.setItem(pinSessionKey,value);else sessionStorage.removeItem(pinSessionKey);}catch{}
+  }
+  async function loadPinEmployees(){
+    const gen=revision;
+    const select=$("pinEmployee");select.disabled=true;$("pinCode").disabled=true;$("pinSubmit").disabled=true;$("pinReload").disabled=true;
+    try{
+      const data=await pinRPC("staff_list");if(gen!==revision)return;
+      if(!data.ok){tell("globalMessage",messages[data.reason]||"Työntekijälistaa ei saatu.","error");return;}
+      const old=select.value;
+      select.replaceChildren();const prompt=document.createElement("option");prompt.value="";prompt.textContent="Valitse työntekijä";select.append(prompt);
+      const employees=Array.isArray(data.employees)?data.employees:[];
+      for(const emp of employees){const o=document.createElement("option");o.value=String(emp.id);o.textContent=emp.name;select.append(o);}
+      if(employees.some(e=>String(e.id)===old))select.value=old;
+      else select.value=employees.length===1?String(employees[0].id):"";
+      select.disabled=!employees.length;$("pinCode").disabled=!employees.length;$("pinSubmit").disabled=!employees.length;
+      $("pinNote").textContent=employees.length?"Syötä oma kuusinumeroinen PIN-koodisi.":"Ei PIN-koodillisia työntekijöitä. Pyydä ylläpitäjää antamaan leimaamisoikeus ja luomaan PIN.";
+    }catch(error){if(gen===revision)tell("globalMessage",errorText(error),"error");}
+    finally{if(gen===revision)$("pinReload").disabled=false;}
+  }
+  async function showPinLogin(message="",kind="info"){
+    const gen=++revision;storePin(null);session=null;bookings=[];
+    if(ticker){clearInterval(ticker);ticker=null;}
+    resetInspection();await stopCamera();if(gen!==revision)return;
+    $("staff").hidden=true;$("pinIdentity").hidden=true;$("pinName").textContent="";$("login").hidden=true;$("customer").hidden=true;
+    $("pinLogin").hidden=false;$("logout").hidden=true;$("pinCode").value="";
+    tell("globalMessage",message,kind);await loadPinEmployees();
+  }
+  async function openPinSession(name){
+    const gen=++revision;session={tablet:true};bookings=[];resetInspection();
+    $("pinLogin").hidden=true;$("login").hidden=true;$("customer").hidden=true;$("staff").hidden=false;
+    $("pinName").textContent=name;$("pinIdentity").hidden=false;$("logout").hidden=false;$("logout").textContent="Vaihda työntekijää";
+    $("bookingSelect").replaceChildren();tell("globalMessage","");tell("staffMessage","");
+    if(ticker)clearInterval(ticker);ticker=setInterval(tick,250);
+    await loadBookings();if(gen!==revision)return;
+  }
+  async function pinLoginSubmit(event){
+    event.preventDefault();if(pinBusy)return;
+    const employee=$("pinEmployee").value,pin=$("pinCode").value;
+    if(!employee||!/^[0-9]{6}$/.test(pin)){tell("globalMessage","Valitse nimesi ja syötä kuusi numeroa.","error");return;}
+    pinBusy=true;$("pinSubmit").disabled=true;$("pinEmployee").disabled=true;$("pinReload").disabled=true;
+    try{const data=await pinRPC("login",{p_employee_id:Number(employee),p_pin:pin,p_session:null});
+      $("pinCode").value="";
+      if(!data.ok){tell("globalMessage",messages[data.reason]||"Kirjautuminen epäonnistui.","error");return;}
+      if(!/^[a-f0-9]{64}$/.test(data.session))throw new Error("Invalid session");
+      storePin(data.session);await openPinSession(data.name);
+    }catch(error){tell("globalMessage",errorText(error),"error");}
+    finally{pinBusy=false;$("pinSubmit").disabled=false;$("pinEmployee").disabled=false;$("pinReload").disabled=false;}
+  }
+  async function restorePinSession(){
+    try{pinSession=sessionStorage.getItem(pinSessionKey);}catch{}
+    if(pinSession){
+      try{const data=await pinRPC("session");if(data.ok){await openPinSession(data.name);return;}}
+      catch(error){tell("globalMessage",errorText(error),"error");}
+    }
+    await showPinLogin();
+  }
   async function rpc(action, token = null, purchase = null) {
+    if(tabletMode){
+      const data=await pinRPC(action,{p_booking_id:purchase,p_qr_token:token});
+      if(!data.ok&&["session_required","device_revoked"].includes(data.reason)){await showPinLogin(messages[data.reason],"error");}
+      return data;
+    }
     const device=staffMode?localStorage.getItem(deviceKey):null;
     if(tabletMode&&!device)return {ok:false,reason:"device_required"};
     const { data, error } = staffMode
@@ -334,7 +411,9 @@
     if(!window.supabase?.createClient || !window.SINGBOX_REPORT_CONFIG){tell("globalMessage","Testin yhteys ei latautunut. Päivitä sivu.","error");return;}
     const config=window.SINGBOX_REPORT_CONFIG;
     // Dedicated local session; existing admin/staff site storage is untouched.
-    supa=window.supabase.createClient(config.supabaseUrl,config.publishableKey,{auth:{storageKey:staffMode?"singbox-club-staff-v2":"singbox-club-customer-v2",persistSession:!tabletMode,autoRefreshToken:true,detectSessionInUrl:false}});
+    supa=window.supabase.createClient(config.supabaseUrl,config.publishableKey,{auth:{storageKey:staffMode?"singbox-club-staff-v2":"singbox-club-customer-v2",persistSession:!tabletMode,autoRefreshToken:!tabletMode,detectSessionInUrl:false}});
+    $("pinForm").addEventListener("submit",pinLoginSubmit);
+    $("pinReload").addEventListener("click",loadPinEmployees);
     $("loginForm").addEventListener("submit",async e=>{
       e.preventDefault();$("loginSubmit").disabled=true;tell("globalMessage","");
       try{
@@ -345,6 +424,7 @@
       finally{$("loginSubmit").disabled=false;}
     });
     $("logout").addEventListener("click",async()=>{
+      if(tabletMode){if(grantBusy)return;$("logout").disabled=true;try{await pinRPC("logout");}catch{}finally{await showPinLogin();$("logout").disabled=false;}return;}
       try{const {error}=await supa.auth.signOut({scope:"local"});if(error)throw error;await signedIn(null);}
       catch(error){tell("globalMessage",errorText(error),"error");}
     });
@@ -364,6 +444,7 @@
     $("grant").addEventListener("click",grant);
     document.addEventListener("visibilitychange",()=>{if(!document.hidden){tick();refreshPass();}});
     window.addEventListener("pagehide",()=>{stopCamera();});
+    if(tabletMode){await restorePinSession();return;}
     const {data,error}=await supa.auth.getSession();
     if(error){tell("globalMessage",errorText(error),"error");$("login").hidden=false;return;}
     await signedIn(data.session);

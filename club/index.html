@@ -7,8 +7,8 @@
 <title>SiNG BOX Club</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2">
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script><script defer src="../raportti-config.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="app.js?v=4"></script>
+<link rel="stylesheet" href="style.css?v=3">
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script><script defer src="../raportti-config.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="app.js?v=5"></script>
 </head>
 <body>
 <header class="header"><a class="brand" id="brandLink" href="./" aria-label="SiNG BOX Club"><span>SiNG BOX</span><small id="brandSubtitle">CLUB</small></a><button type="button" class="quiet" id="staffAccount" data-nav="account" hidden>Oma tunnus</button><button type="button" class="quiet" id="install" hidden>Asenna sovellus</button></header>
@@ -52,8 +52,9 @@
   <h1>Clubin ylläpito<em>.</em></h1>
   <div id="staffGuest" class="panel"><p>Kirjaudu nykyisellä työntekijä- tai ylläpitäjätunnuksellasi.</p><button data-nav="account" class="pink wide">Kirjaudu →</button></div>
   <div id="staffDenied" class="panel" hidden><p>Tunnuksella ei ole Clubin käyttöoikeuksia. Pyydä ylläpitäjältä tarvittava oikeus.</p></div>
-  <div id="staffPanel" hidden><div class="panel"><h2>Leimojen myöntäminen</h2><p id="staffInfo">Oikeiden leimojen myöntäminen ei ole vielä käytössä.</p><a id="demoStaff" href="../club-demo.html?view=staff" class="pink wide" hidden>Avaa QR-lukijan testi →</a></div></div>
+  <div id="staffPanel" hidden><div class="panel"><h2>Leimojen myöntäminen</h2><p id="staffInfo">Oikeiden leimojen myöntäminen ei ole vielä käytössä.</p><a id="demoStaff" href="../club-demo.html?view=staff" class="pink wide" hidden>Avaa ylläpitäjän QR-testi →</a></div></div>
   <div id="adminPanel" hidden>
+   <div class="panel"><h2>Testivaraukset</h2><p>Luo kuvitteelliset varaukset, joita työntekijä voi valita tabletilla.</p><button id="makeTestBookings" class="outline wide" type="button">Luo testivarauksia</button></div>
    <div class="panel"><h2>Luo kampanja tai uutinen</h2>
     <form id="postForm">
      <input id="postId" type="hidden">
@@ -65,10 +66,11 @@
     </form>
    </div>
    <div class="panel"><h2>Julkaisut</h2><div id="adminPosts"></div></div>
-   <div class="panel"><h2>Työntekijöiden leimaamisoikeudet</h2><p>Oikeus tallennetaan nykyiselle työntekijälle. Varsinainen leimojen myöntäminen kytketään myöhemmin.</p><div id="employees"></div></div>
+   <div class="panel"><h2>Työntekijöiden PIN-koodit ja oikeudet</h2><p>Valitse leimaamisoikeus ja luo henkilökohtainen PIN-koodi. Työntekijä valitsee nimensä ja syöttää PIN-koodin paritetulla tabletilla.</p><div id="employees"></div></div>
   </div>
  </section>
 </main>
+<dialog id="pinDialog" class="pin-dialog" aria-labelledby="pinDialogTitle"><h2 id="pinDialogTitle">Työntekijän PIN-koodi</h2><p id="pinEmployeeName"></p><output id="pinDisplay"></output><p>Toimita koodi henkilökohtaisesti työntekijälle. PIN näytetään vain nyt; uuden PIN-koodin luominen poistaa vanhan käytöstä.</p><button class="pink wide" id="pinDialogClose" type="button">Sulje</button></dialog>
 <nav class="bottom" id="customerNav" aria-label="Clubin päävalikko" hidden>
  <button data-nav="home"><span aria-hidden="true">⌂</span>Etusivu</button><button data-nav="pass"><span aria-hidden="true">✦</span>Leimapassi</button><button data-nav="campaigns"><span aria-hidden="true">◇</span>Edut</button><button data-nav="news"><span aria-hidden="true">▤</span>Uutiset</button><button data-nav="account"><span aria-hidden="true">○</span>Omat tiedot</button>
 </nav>

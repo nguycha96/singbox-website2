@@ -3,13 +3,14 @@
  const $=id=>document.getElementById(id);
  const pages=["home","pass","campaigns","news","account","staff"];
  const staffEntry=new URLSearchParams(location.search).get("view")==="staff";
- let page=staffEntry?"staff":"home",supa=null,session=null,role=null,registrationOpen=false,installEvent=null,posts=[],adminPosts=[],employees=[],generation=0,adminLoading=false;
+ let page=staffEntry?"staff":"home",supa=null,session=null,role=null,registrationOpen=false,installEvent=null,posts=[],adminPosts=[],employees=[],generation=0,adminLoading=false,pinAvailable=false;
  let pendingPass=false,testStamps=0,testLoaded=false,activeTestCode=null,testDeadline=0,testBusy=false,testPollBusy=false;
  const formatter=new Intl.DateTimeFormat("fi-FI",{timeZone:"Europe/Helsinki",day:"2-digit",month:"2-digit",year:"numeric"});
  const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
  function tell(text,kind="info"){const el=$("message");el.hidden=!text;el.textContent=text||"";el.className="feedback "+kind;}
  function explain(e){if(e?.code==="42501")return "Tähän toimintoon ei ole käyttöoikeutta tai jäsenrekisteröinti on suljettu.";if(e?.message?.includes("Invalid login credentials"))return "Tarkista sähköpostiosoite ja salasana.";if(e?.message?.includes("Email not confirmed"))return "Vahvista sähköpostiosoitteesi ensin.";return "Toiminto ei onnistunut. Tarkista tiedot ja verkkoyhteys.";}
  async function rpc(action,payload={}){const {data,error}=await supa.rpc("singbox_club_action",{p_action:action,p_payload:payload});if(error)throw error;return data;}
+ async function pinAdmin(action,employee=null){const {data,error}=await supa.rpc("singbox_tablet_pin_admin",{p_action:action,p_employee_id:employee});if(error)throw error;if(!data?.ok)throw new Error("PIN request failed");return data;}
  function nav(name){
    if(!pages.includes(name)||(!staffEntry&&name==="staff")||(staffEntry&&!["staff","account"].includes(name)))return;
    if(name==="pass"&&(!session||!role)){pendingPass=true;name="account";tell("Kirjaudu sisään nähdäksesi oman leimapassisi.");}
@@ -45,7 +46,7 @@
    $("staffPanel").hidden=!staffEntry||!session||(!role?.can_issue&&!role?.admin);
    $("adminPanel").hidden=!staffEntry||!session||!role?.admin;
    $("demoStaff").hidden=!staffEntry||!role?.admin;
-   if(!staffEntry||!role?.admin){$("adminPosts").replaceChildren();$("employees").replaceChildren();adminPosts=[];employees=[];}
+   if(!staffEntry||!role?.admin){$("adminPosts").replaceChildren();$("employees").replaceChildren();adminPosts=[];employees=[];if($("pinDialog").open)clearPinDialog();}
  }
  function dateLabel(date){return date?formatter.format(new Date(date)):"";}
  function postCard(post,preview=false){
@@ -113,6 +114,14 @@
  function clearPost(){for(const id of ["postId","postTitle","postBody","postStart","postEnd"])$(id).value="";$("postKind").value="campaign";}
  function editPost(p){$("postId").value=p.id;$("postKind").value=p.kind;$("postTitle").value=p.title;$("postBody").value=p.body;$("postStart").value=dateLabel(p.starts_at);$("postEnd").value=p.ends_at?dateLabel(new Date(Date.parse(p.ends_at)-1000)):"";$("postTitle").focus();tell(p.published_at?"Huom: julkaistun sisällön muokkaaminen palauttaa sen luonnokseksi.":"Muokkaa luonnosta.");}
  function actionButton(label,action,p,style="outline"){const b=make("button",style,label);b.type="button";b.addEventListener("click",async()=>{b.disabled=true;try{await rpc(action,{id:p.id});tell(action==="post_publish"?"Julkaisu tallennettu. Se näkyy asiakkaille voimassaoloaikanaan.":"Julkaisu poistettu näkyvistä.","success");await Promise.all([loadAdmin(),loadPublic()]);}catch(e){tell(explain(e),"error");}finally{b.disabled=false;}});return b;}
+ function clearPinDialog(){const dlg=$("pinDialog");if(dlg.open)dlg.close();$("pinDisplay").textContent="";$("pinEmployeeName").textContent="";}
+ async function issueEmployeePin(emp,button){
+   if(emp.has_pin&&!window.confirm("Luodaanko uusi PIN-koodi? Vanha koodi ja tabletin istunto lakkaavat toimimasta."))return;
+   button.disabled=true;const g=generation;
+   try{const data=await pinAdmin("generate",emp.id);if(g!==generation||!role?.admin)return;if(!/^[0-9]{6}$/.test(data.pin))throw new Error("PIN missing");emp.has_pin=true;renderAdmin();$("pinEmployeeName").textContent=data.name;$("pinDisplay").textContent=data.pin;$("pinDialog").showModal();}
+   catch(e){tell(explain(e),"error");}finally{button.disabled=false;}
+ }
+ async function revokeEmployeePin(emp,button){if(!window.confirm("Poistetaanko PIN-koodi ja kirjaudutaanko työntekijän tabletti ulos?"))return;button.disabled=true;try{await pinAdmin("revoke",emp.id);emp.has_pin=false;renderAdmin();tell("PIN poistettu ja sen istunnot katkaistu.","success");}catch(e){tell(explain(e),"error");}finally{button.disabled=false;}}
  function renderAdmin(){
    const box=$("adminPosts");box.replaceChildren();
    if(!adminPosts.length)box.append(make("p",null,"Ei vielä julkaisuja. Luo ensimmäinen luonnos yllä."));
@@ -127,16 +136,21 @@
    const active=employees.filter(e=>e.active);
    if(!active.length)employeeBox.append(make("p",null,"Ei aktiivisia työntekijöitä."));
    for(const emp of active){
-     const row=make("label","employee-row");const name=make("span",null,emp.name+(emp.linked?"":" (tunnusta ei vielä liitetty)"));const check=make("input");check.type="checkbox";check.checked=!!emp.can_issue;
+     const card=make("div","employee-card");
+     const row=make("label","employee-row");const name=make("span",null,emp.name+" · leimaamisoikeus");const check=make("input");check.type="checkbox";check.checked=!!emp.can_issue;
      check.setAttribute("aria-label",emp.name+": leimaamisoikeus");
-     check.addEventListener("change",async()=>{check.disabled=true;try{await rpc("staff_save",{employee_id:emp.id,can_issue:check.checked});emp.can_issue=check.checked;tell("Leimaamisoikeus tallennettu.","success");}catch(e){check.checked=!!emp.can_issue;tell(explain(e),"error");}finally{check.disabled=false;}});
-     row.append(name,check);employeeBox.append(row);
+     check.addEventListener("change",async()=>{check.disabled=true;try{await rpc("staff_save",{employee_id:emp.id,can_issue:check.checked});emp.can_issue=check.checked;tell("Leimaamisoikeus tallennettu.","success");renderAdmin();}catch(e){check.checked=!!emp.can_issue;tell(explain(e),"error");}finally{check.disabled=false;}});
+     row.append(name,check);card.append(row);
+     const state=make("p","pin-state",!pinAvailable?"PIN-tietoja ei saatu haettua.":emp.has_pin?"PIN käytössä":"Ei PIN-koodia");
+     const actions=make("div","pin-actions"),gen=make("button","outline",emp.has_pin?"Uusi PIN":"Luo PIN");gen.type="button";gen.disabled=!pinAvailable||!emp.can_issue;gen.addEventListener("click",()=>issueEmployeePin(emp,gen));actions.append(gen);
+     if(emp.has_pin){const revoke=make("button","outline","Poista PIN");revoke.type="button";revoke.disabled=!pinAvailable;revoke.addEventListener("click",()=>revokeEmployeePin(emp,revoke));actions.append(revoke);}
+     card.append(state,actions);employeeBox.append(card);
    }
  }
  async function loadAdmin(){
    if(!staffEntry||!role?.admin||adminLoading)return;
    adminLoading=true;const token=generation;
-   try{const [p,e]=await Promise.all([rpc("posts_list"),rpc("staff_list")]);if(token!==generation||!role?.admin)return;adminPosts=p.posts||[];employees=e.employees||[];renderAdmin();}catch(e){if(token===generation)tell(explain(e),"error");}finally{adminLoading=false;}
+   try{const [p,e,pins]=await Promise.all([rpc("posts_list"),rpc("staff_list"),pinAdmin("list").catch(()=>null)]);if(token!==generation||!role?.admin)return;adminPosts=p.posts||[];pinAvailable=!!pins;const map=new Map((pins?.employees||[]).map(x=>[String(x.employee_id),x.has_pin]));employees=(e.employees||[]).map(emp=>({...emp,has_pin:map.get(String(emp.id))===true}));renderAdmin();}catch(e){if(token===generation)tell(explain(e),"error");}finally{adminLoading=false;}
  }
  async function savePost(e){
    e.preventDefault();const btn=$("savePost");btn.disabled=true;
@@ -206,6 +220,10 @@
    $("authForm").addEventListener("submit",e=>{e.preventDefault();auth("login");});
    $("registerBtn").addEventListener("click",()=>auth("register"));
    $("joinBtn").addEventListener("click",async()=>{try{await rpc("join");await updateSession(session);tell("Club-jäsenyys aktivoitu.","success");}catch(e){tell(explain(e),"error");}});
+   $("pinDialogClose").addEventListener("click",clearPinDialog);
+   $("pinDialog").addEventListener("close",()=>{$("pinDisplay").textContent="";$("pinEmployeeName").textContent="";});
+   $("pinDialog").addEventListener("cancel",clearPinDialog);
+   $("makeTestBookings").addEventListener("click",async()=>{const btn=$("makeTestBookings");btn.disabled=true;try{const {data,error}=await supa.rpc("singbox_club_demo_staff_booking",{p_action:"samples",p_booking_id:null,p_token:null,p_device_uuid:null});if(error)throw error;if(!data?.ok)throw new Error("Samples failed");tell("Testivaraukset luotu. Päivitä varaukset työntekijän tabletilla.","success");}catch(e){tell(explain(e),"error");}finally{btn.disabled=false;}});
    $("logoutBtn").addEventListener("click",async()=>{try{const {error}=await supa.auth.signOut({scope:"local"});if(error)throw error;pendingPass=false;await updateSession(null);tell("Kirjauduit ulos.");nav(staffEntry?"staff":"home");}catch(e){tell(explain(e),"error");}});
    $("issueTestCode").addEventListener("click",issueTest);
    $("copyTestCode").addEventListener("click",async()=>{if(!activeTestCode)return;try{await navigator.clipboard.writeText(activeTestCode);qrTell("Testikoodi kopioitu.","success");}catch{qrTell("Kopioi koodi QR-kuvan alta käsin.");}});

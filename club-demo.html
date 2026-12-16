@@ -10,12 +10,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="club-demo.css?v=5">
+  <link rel="stylesheet" href="club-demo.css?v=6">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script defer src="vendor/jsqr-1.4.0.js"></script>
   <script defer src="raportti-config.js"></script>
-  <script defer src="club-demo.js?v=5"></script>
+  <script defer src="club-demo.js?v=6"></script>
 </head>
 <body>
   <header class="top">
@@ -38,6 +38,19 @@
       </form>
     </section>
     <p id="globalMessage" role="status" aria-live="polite" class="message" hidden></p>
+    <section id="pinLogin" class="panel" hidden>
+      <h1>Työntekijä<span>.</span></h1>
+      <form id="pinForm" autocomplete="off">
+        <label for="pinEmployee">Valitse nimesi</label>
+        <select id="pinEmployee" required disabled><option value="">Valitse työntekijä</option></select>
+        <label for="pinCode">PIN-koodi</label>
+        <input id="pinCode" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="off" placeholder="••••••" required disabled>
+        <button class="pink full" id="pinSubmit" type="submit" disabled>Kirjaudu →</button>
+      </form>
+      <p id="pinNote">Pyydä henkilökohtainen PIN-koodi ylläpitäjältä.</p>
+      <button class="outline full" id="pinReload" type="button">Päivitä työntekijälista</button>
+    </section>
+    <div id="pinIdentity" class="pin-identity" hidden><span>Työntekijä</span><strong id="pinName"></strong></div>
     <section id="customer" hidden>
       <h1>Oma leimapassi<span>.</span></h1>
       <div class="pass">
