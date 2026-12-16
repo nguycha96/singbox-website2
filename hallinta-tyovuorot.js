@@ -149,20 +149,21 @@
     const box=E("label","wf-field");box.append(H("span",label));let input;
     if(type==="select"){input=E("select");for(const [v,t] of opts.options||[])input.append(new Option(t,v));}
     else if(type==="textarea"){input=E("textarea");input.rows=3;}
-    else{input=E("input");input.type=type==="date"||type==="datetime-local"?"text":type;}
-    const dateOnly=type==="date",dateTime=type==="datetime-local",isDate=dateOnly||dateTime;
-    const fmt=dateOnly?D.formatDate:D.formatDateTime,parse=dateOnly?D.parseDate:D.parseDateTime;
-    const formatHint=dateOnly?"pp.kk.vvvv":"pp.kk.vvvv hh:mm";
-    const write=v=>{input.value=isDate?fmt(v):v??"";};
+    else{input=E("input");input.type=type==="date"||type==="datetime-local"||type==="time"?"text":type;}
+    const dateOnly=type==="date",dateTime=type==="datetime-local",isDate=dateOnly||dateTime,isTime=type==="time",isFormatted=isDate||isTime;
+    const fmt=dateOnly?D.formatDate:dateTime?D.formatDateTime:v=>v,parse=dateOnly?D.parseDate:dateTime?D.parseDateTime:D.parseTime;
+    const formatHint=dateOnly?"pp.kk.vvvv":dateTime?"pp.kk.vvvv hh:mm":"hh:mm";
+    const write=v=>{input.value=isFormatted?fmt(v??""):v??"";};
     const read=()=>{
-      if(!isDate)return input.value;
+      if(!isFormatted)return input.value;
       const parsed=parse(input.value);
-      if(!parsed)throw Error(label+": anna "+(dateOnly?"kelvollinen päivämäärä (esim. 16.12.2026).":"päivämäärä ja 24 tunnin kellonaika (esim. 16.12.2026 18:30)."));
+      if(!parsed)throw Error(label+": anna "+(dateOnly?"kelvollinen päivämäärä (esim. 16.12.2026).":dateTime?"päivämäärä ja 24 tunnin kellonaika (esim. 16.12.2026 18:30).":"kellonaika 24 tunnin muodossa (esim. 18:30)."));
       return parsed;
     };
     write(value);input.required=!!opts.required;if(opts.maxLength)input.maxLength=opts.maxLength;if(opts.min)input.min=opts.min;
-    if(isDate){
-      input.placeholder=formatHint;input.autocomplete="off";input.spellcheck=false;input.maxLength=dateOnly?10:17;
+    if(isFormatted){
+      input.placeholder=formatHint;input.autocomplete="off";input.spellcheck=false;input.maxLength=dateOnly?10:dateTime?17:5;
+      if(isTime)input.inputMode="numeric";
       input.addEventListener("blur",()=>{const parsed=parse(input.value);if(parsed)write(parsed);});
     }
     box.append(input);
@@ -203,11 +204,31 @@
   }
   function shiftDialog(p,e,d,s){
     const employee=makeField("Työntekijä","select",String(e.id),{required:true,options:info.employees.filter(x=>x.active).map(x=>[String(x.id),x.name])});
-    const from=makeField("Vuoro alkaa","datetime-local",s?local(s.starts_at):d+"T14:00",{required:true});
-    const until=makeField("Vuoro päättyy","datetime-local",s?local(s.ends_at):d+"T23:00",{required:true,help:"Yön yli jatkuvassa vuorossa anna seuraavan päivän päivämäärä."});
+    // Uudessa vuorossa kalenterin solu määrittää päivän. Muokkauksessa
+    // päivämäärät säilyvät muutettavina, jotta vuoron voi myös siirtää.
+    const from=makeField("Vuoro alkaa",s?"datetime-local":"time",s?local(s.starts_at):"14:00",{required:true});
+    const until=makeField("Vuoro päättyy",s?"datetime-local":"time",s?local(s.ends_at):"23:00",{required:true,help:s?"Yön yli jatkuvassa vuorossa anna seuraavan päivän päivämäärä.":""});
+    if(!s){
+      const hint=H("small","","wf-muted");hint.setAttribute("aria-live","polite");until.box.append(hint);
+      const updateHint=()=>{
+        const a=D.parseTime(from.input.value),b=D.parseTime(until.input.value);
+        hint.textContent=a&&b&&b<a?"Päättyy seuraavana päivänä "+fmtDate(plus(d,1))+".":a&&b&&a===b?"Aloitus- ja päättymisaikojen tulee olla eri ajat.":"24 h · Yön yli jatkuva vuoro päättyy automaattisesti seuraavana päivänä.";
+      };
+      for(const field of [from,until])field.input.addEventListener("input",updateHint);
+      updateHint();
+    }
     const label=makeField("Tehtävä / vuoron nimi","text",s?.label||"",{maxLength:120});
     const note=makeField("Viesti työntekijälle","textarea",s?.note||"",{maxLength:500,help:"Näkyy työntekijälle vasta julkaistussa vuorossa."});
-    openForm(s?"Muokkaa vuoroa":"Lisää vuoro",[employee,from,until,label,note],()=>action("shift_save",{id:s?.id??null,period_id:p.id,employee_id:Number(employee.input.value),start_local:from.read(),end_local:until.read(),label:label.input.value,note:note.input.value,expected_updated_at:s?.updated_at??null}),s?()=>action("shift_delete",{id:s.id,period_id:p.id,expected_updated_at:s.updated_at}):null);
+    const title=s?"Muokkaa vuoroa":"Lisää vuoro · "+weekday(d)+" "+fmtDate(d);
+    openForm(title,[employee,from,until,label,note],()=>{
+      let start=from.read(),end=until.read();
+      if(!s){
+        if(start===end)throw Error("Aloitus- ja päättymisaikojen tulee olla eri ajat.");
+        const endDate=end<start?plus(d,1):d;
+        start=d+"T"+start;end=endDate+"T"+end;
+      }
+      return action("shift_save",{id:s?.id??null,period_id:p.id,employee_id:Number(employee.input.value),start_local:start,end_local:end,label:label.input.value,note:note.input.value,expected_updated_at:s?.updated_at??null});
+    },s?()=>action("shift_delete",{id:s.id,period_id:p.id,expected_updated_at:s.updated_at}):null);
   }
   function showInvite(result){
     if(invite){invite.close();invite.remove();}
