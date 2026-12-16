@@ -16,6 +16,8 @@
     booking_required: "Valitse varaus. Jos käytät vanhaa testisivua, päivitä se.",
     booking_unpaid: "Leimoja ei voi myöntää maksamattomasta tai perutusta varauksesta.",
     booking_short: "Varauksessa ei ole täyttä karaoketuntia.",
+    booking_not_today: "Varaus ei enää kuulu tämän päivän varauksiin.",
+    booking_test_only: "Varaus ei ole testivaraus. Oikeita leimoja ei vielä myönnetä.",
     device_required: "Avaa Club paritetun työntekijätabletin kautta.",
     device_revoked: "Tabletin paritus ei ole enää voimassa. Palaa tabletille ja parita laite.",
     session_required: "Valitse työntekijä ja syötä PIN uudelleen.",
@@ -25,6 +27,7 @@
   let supa, session = null, activeCode = null, inspectedToken = null, deadline = 0, staffDeadline = 0;
   let polling = null, ticker = null, camera = null, cameraBusy = false, scanBusy = false, grantBusy = false, pollBusy = false, issueBusy = false;
   let stamps = 0, revision = 0, bookings=[], inspectedBooking=null, inspectedQuantity=0;
+  let bookingMode=tabletMode?"day":"sample", bookingDay="", bookingAdmin=false, loadingBookings=false;
   let cameraEpoch=0, frameTimer=null, detector=null, frameCanvas=null, frameCtx=null, readStarted=0, lastScanHint="";
   const tell = (id, message, kind = "info") => {
     const el = $(id); el.textContent = message || ""; el.className = "message " + kind; el.hidden = !message;
@@ -74,7 +77,7 @@
     tell("globalMessage",message,kind);await loadPinEmployees();
   }
   async function openPinSession(name){
-    const gen=++revision;session={tablet:true};bookings=[];resetInspection();
+    const gen=++revision;session={tablet:true};bookings=[];bookingMode="day";bookingAdmin=false;bookingDay="";resetInspection();
     $("pinLogin").hidden=true;$("login").hidden=true;$("customer").hidden=true;$("staff").hidden=false;
     $("pinName").textContent=name;$("pinIdentity").hidden=false;$("logout").hidden=false;$("logout").textContent="Vaihda työntekijää";
     $("bookingSelect").replaceChildren();tell("globalMessage","");tell("staffMessage","");
@@ -193,38 +196,92 @@
     return uuidPattern.test(token)?token.toLowerCase():null;
   }
   const quantityText=n=>Number(n)===1?"1 testileima":Number(n)+" testileimaa";
-  const eligible=b=>!!b&&b.payment_status==="paid"&&b.status==="confirmed"&&!b.used&&Number(b.quantity)>0;
-  const selectedBooking=()=>bookings.find(b=>b.id===$("bookingSelect").value);
+  const sourceOf=b=>b.source||"sample";
+  const eligible=b=>!!b&&b.can_grant_test!==false&&!b.refunded&&b.payment_status==="paid"&&b.status==="confirmed"&&!b.used&&Number(b.quantity)>0;
+  const visibleBookings=()=>bookings.filter(b=>sourceOf(b)===bookingMode);
+  const selectedBooking=()=>visibleBookings().find(b=>b.id===$("bookingSelect").value);
+  function bookingStatus(b){
+    if(b.refunded)return b.used?"Hyvitetty · leimattu":"Hyvitetty";
+    if(b.status==="cancelled")return "Peruttu";
+    if(b.status!=="confirmed")return "Vahvistamatta";
+    if(b.used)return "Leimattu";
+    if(b.payment_status!=="paid")return "Maksamatta";
+    if(b.can_grant_test===false)return "Maksettu · ei testileimoja";
+    if(Number(b.quantity)<1)return "Ei täyttä tuntia";
+    return "Maksettu";
+  }
+  function paintBookingCards(){
+    const list=$("bookingList");list.replaceChildren();
+    const rows=visibleBookings(),selected=$("bookingSelect").value;
+    if(!rows.length){
+      const empty=document.createElement("p");empty.className="booking-empty";
+      empty.textContent=bookingMode==="day"?"Ei varauksia tälle päivälle.":"Ei tämän päivän testiesimerkkejä.";
+      list.append(empty);
+    }
+    for(const b of rows){
+      const btn=document.createElement("button");btn.type="button";btn.className="booking-card";
+      btn.disabled=!eligible(b)||grantBusy||loadingBookings;
+      btn.setAttribute("aria-pressed",String(b.id===selected));
+      const main=document.createElement("span");main.className="booking-main";
+      const label=document.createElement("strong");
+      label.textContent=(sourceOf(b)==="day"&&b.starts_at?.slice(0,10)<bookingDay?"Eilen · ":"")+b.label;
+      const duration=document.createElement("small");
+      duration.textContent=b.can_grant_test===false?Number(b.quantity)+" leimaa (arvio) · Tosivaraus":quantityText(b.quantity)+(sourceOf(b)==="day"?" · Varausjärjestelmän testi":" · Kuvitteellinen varaus");
+      main.append(label);main.append(duration);
+      const state=document.createElement("span");state.className="booking-status";state.textContent=bookingStatus(b);
+      btn.append(main);btn.append(state);
+      btn.addEventListener("click",async()=>{if(grantBusy||loadingBookings||!eligible(b))return;$("bookingSelect").value=b.id;await bookingChanged();});
+      list.append(btn);
+    }
+  }
   function updateBookingControls(){
-    const b=selectedBooking(),ready=eligible(b);
-    $("cameraStart").disabled=!ready||cameraBusy;
-    $("checkCode").disabled=!ready||scanBusy;
-    tell("bookingSummary",ready?quantityText(b.quantity)+" varauksen "+(Number(b.minutes)/60).toLocaleString("fi-FI")+" tunnista.":"Valitse maksettu, vielä leimaamaton testivaraus.","info");
+    const b=selectedBooking(),ready=eligible(b)&&!loadingBookings;
+    $("cameraStart").disabled=!ready||cameraBusy||grantBusy;
+    $("checkCode").disabled=!ready||scanBusy||grantBusy;
+    let message=ready?quantityText(b.quantity)+" varauksen "+(Number(b.minutes)/60).toLocaleString("fi-FI")+" tunnista.":"Valitse maksettu, vielä leimaamaton testivaraus.";
+    if(!ready&&!visibleBookings().some(eligible))message=bookingMode==="day"?"Ei leimattavia päivän testivarauksia. Testaamiseen voit käyttää Testiesimerkit-välilehteä.":bookingAdmin?"Ei vapaita testiesimerkkejä. Valitse Luo testivarauksia.":"Ei vapaita testiesimerkkejä. Pyydä ylläpitäjää luomaan lisää.";
+    tell("bookingSummary",message,"info");
     return ready;
   }
+  function renderBookingList(preserve=true){
+    const select=$("bookingSelect"),old=preserve?select.value:"";
+    select.replaceChildren();
+    const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Valitse varaus";select.append(placeholder);
+    for(const b of visibleBookings()){
+      const option=document.createElement("option");option.value=b.id;option.textContent=b.label+" · "+bookingStatus(b);option.disabled=!eligible(b);select.append(option);
+    }
+    select.value=eligible(visibleBookings().find(b=>b.id===old))?old:"";select.disabled=grantBusy||loadingBookings;
+    $("dayMode").setAttribute("aria-pressed",String(bookingMode==="day"));$("sampleMode").setAttribute("aria-pressed",String(bookingMode==="sample"));
+    $("dayMode").disabled=grantBusy||loadingBookings;$("sampleMode").disabled=grantBusy||loadingBookings;
+    $("bookingDate").textContent=bookingDay&&/^\d{4}-\d{2}-\d{2}$/.test(bookingDay)?bookingDay.split("-").reverse().join("."):"";
+    $("bookingModeHint").textContent=bookingMode==="day"?"Varausjärjestelmän päivän varaukset ja keskiyön yli jatkuvat varaukset. Vain maksettu testivaraus voi kerryttää testileimoja.":"Kuvitteelliset tämän päivän varaukset. Ei oikeita myyntejä tai etuja.";
+    $("newSamples").hidden=!bookingAdmin||bookingMode!=="sample";
+    paintBookingCards();updateBookingControls();
+  }
+  async function bookingChanged(){
+    resetInspection();await stopCamera();$("scanInput").value="";paintBookingCards();updateBookingControls();
+    scanTell("Näytä asiakkaan tuore QR-koodi.");tell("staffMessage","");
+  }
+  async function chooseBookingMode(mode){
+    if(grantBusy||loadingBookings||bookingMode===mode)return;
+    bookingMode=mode;resetInspection();await stopCamera();$("scanInput").value="";renderBookingList(false);
+    tell("staffMessage","");scanTell("Valitse varaus ennen QR-koodin lukemista.");
+  }
   async function loadBookings(action="list"){
-    const generation=revision;
-    $("refreshBookings").disabled=true;$("newSamples").disabled=true;
+    if(loadingBookings)return false;
+    const generation=revision;loadingBookings=true;
+    $("refreshBookings").disabled=true;$("newSamples").disabled=true;$("dayMode").disabled=true;$("sampleMode").disabled=true;
+    paintBookingCards();updateBookingControls();
     try{
       const data=await rpc(action);
       if(generation!==revision)return false;
       if(!data.ok)throw Object.assign(new Error(messages[data.reason]||"Varauksia ei saatu haettua."),{userMessage:messages[data.reason]});
-      const old=$("bookingSelect").value;
       bookings=Array.isArray(data.bookings)?data.bookings:[];
-      const select=$("bookingSelect");select.replaceChildren();
-      const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Valitse testivaraus";select.append(placeholder);
-      for(const b of bookings){
-        const option=document.createElement("option");option.value=b.id;
-        const state=b.used?" · Leimattu":b.status!=="confirmed"?" · Peruttu":b.payment_status!=="paid"?" · Maksamatta":Number(b.quantity)<1?" · Ei täyttä tuntia":" · "+quantityText(b.quantity);
-        option.textContent=b.label+state+" · "+b.id.slice(0,6);option.disabled=!eligible(b);select.append(option);
-      }
-      select.value=eligible(bookings.find(b=>b.id===old))?old:"";select.disabled=false;
-      $("newSamples").hidden=!data.admin;
-      updateBookingControls();
-      if(!bookings.some(eligible))tell("bookingSummary",data.admin?"Ei vapaita testivarauksia. Valitse Luo testivarauksia.":"Ei vapaita testivarauksia. Pyydä ylläpitäjää luomaan lisää.","info");
-      return true;
-    }catch(error){if(generation===revision){bookings=[];$("bookingSelect").disabled=true;updateBookingControls();tell("bookingSummary",error.userMessage||errorText(error),"error");}return false;}
-    finally{$("refreshBookings").disabled=false;$("newSamples").disabled=false;}
+      bookingDay=String(data.day||"");bookingAdmin=!!data.admin;
+      if(action==="samples")bookingMode="sample";
+      loadingBookings=false;renderBookingList(action!=="samples");return true;
+    }catch(error){if(generation===revision){bookings=[];loadingBookings=false;renderBookingList(false);tell("bookingSummary",error.userMessage||errorText(error),"error");}return false;}
+    finally{loadingBookings=false;$("refreshBookings").disabled=false;$("newSamples").disabled=false;$("dayMode").disabled=grantBusy;$("sampleMode").disabled=grantBusy;}
   }
   function scanTell(message,kind="info"){
     lastScanHint=message;tell("scanStatus",message,kind);
@@ -362,7 +419,7 @@
       resetInspection();scanTell(messages.expired,"error");tell("staffMessage",messages.expired,"error");return;
     }
     const generation=revision, token=inspectedToken, booking=inspectedBooking;
-    grantBusy=true;$("bookingSelect").disabled=true;$("newSamples").disabled=true;$("refreshBookings").disabled=true;$("grant").disabled=true;$("grant").textContent="Tallennetaan leimaa…";
+    grantBusy=true;paintBookingCards();$("dayMode").disabled=true;$("sampleMode").disabled=true;$("bookingSelect").disabled=true;$("newSamples").disabled=true;$("refreshBookings").disabled=true;$("grant").disabled=true;$("grant").textContent="Tallennetaan leimaa…";
     scanTell("Tallennetaan testileimaa tietokantaan…");
     tell("staffMessage","");
     try{
@@ -385,7 +442,7 @@
         scanTell(message,"error");tell("staffMessage",message,"error");
       }
     }
-    finally{grantBusy=false;$("bookingSelect").disabled=false;$("newSamples").disabled=false;$("refreshBookings").disabled=false;updateBookingControls();}
+    finally{grantBusy=false;$("bookingSelect").disabled=false;$("newSamples").disabled=false;$("refreshBookings").disabled=false;$("dayMode").disabled=false;$("sampleMode").disabled=false;paintBookingCards();updateBookingControls();}
   }
   async function signedIn(s){
     const generation=++revision;session=s;
@@ -438,11 +495,17 @@
     $("cameraStop").addEventListener("click",()=>stopCamera(true));
     $("checkCode").addEventListener("click",async()=>{if(camera||cameraBusy)await stopCamera();await inspect($("scanInput").value);});
     $("scanInput").addEventListener("input",resetInspection);
-    $("bookingSelect").addEventListener("change",async()=>{resetInspection();await stopCamera();$("scanInput").value="";updateBookingControls();scanTell("Näytä asiakkaan tuore QR-koodi.");tell("staffMessage","");});
+    $("bookingSelect").addEventListener("change",bookingChanged);
+    $("dayMode").addEventListener("click",()=>chooseBookingMode("day"));
+    $("sampleMode").addEventListener("click",()=>chooseBookingMode("sample"));
     $("newSamples").addEventListener("click",async()=>{resetInspection();await stopCamera();await loadBookings("samples");});
     $("refreshBookings").addEventListener("click",async()=>{resetInspection();await stopCamera();await loadBookings();});
     $("grant").addEventListener("click",grant);
-    document.addEventListener("visibilitychange",()=>{if(!document.hidden){tick();refreshPass();}});
+    function refreshVisibleBookings(){
+      if(staffMode&&session&&!$("staff").hidden&&!camera&&!cameraBusy&&!scanBusy&&!grantBusy&&!inspectedToken&&!loadingBookings)loadBookings();
+    }
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden){tick();refreshPass();refreshVisibleBookings();}});
+    window.addEventListener("pageshow",event=>{if(event.persisted){tick();refreshVisibleBookings();}});
     window.addEventListener("pagehide",()=>{stopCamera();});
     if(tabletMode){await restorePinSession();return;}
     const {data,error}=await supa.auth.getSession();
@@ -451,5 +514,6 @@
   }
   init().catch(error=>tell("globalMessage",errorText(error),"error"));
 })();
+
 
 

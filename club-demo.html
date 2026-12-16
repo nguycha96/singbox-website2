@@ -10,12 +10,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="club-demo.css?v=6">
+  <link rel="stylesheet" href="club-demo.css?v=7">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script defer src="vendor/jsqr-1.4.0.js"></script>
   <script defer src="raportti-config.js"></script>
-  <script defer src="club-demo.js?v=6"></script>
+  <script defer src="club-demo.js?v=7"></script>
 </head>
 <body>
   <header class="top">
@@ -72,10 +72,15 @@
     <section id="staff" hidden>
       <h1>Lisää testileimat<span>.</span></h1>
       <section class="panel">
-        <h2>1. Valitse testivaraus</h2>
-        <p>Yksi leima per täysi maksettu karaoketunti. Nämä ovat kuvitteellisia testivarauksia, eivät oikeita myyntejä.</p>
-        <label for="bookingSelect">Varaus</label>
-        <select id="bookingSelect" disabled><option value="">Valitse testivaraus</option></select>
+        <h2>1. Valitse varaus</h2>
+        <div class="booking-mode" role="group" aria-label="Varauslista">
+          <button type="button" class="outline" id="dayMode" aria-pressed="true">Päivän varaukset</button>
+          <button type="button" class="outline" id="sampleMode" aria-pressed="false">Testiesimerkit</button>
+        </div>
+        <p id="bookingDate" class="booking-day"></p>
+        <p id="bookingModeHint">Maksetut testivaraukset voi leimata. Oikeita asiakasetuja ei vielä myönnetä.</p>
+        <div id="bookingList" class="booking-list" aria-label="Valitse varaus"></div>
+        <select id="bookingSelect" hidden disabled aria-label="Valittu varaus"><option value="">Valitse varaus</option></select>
         <p id="bookingSummary" class="message info" role="status">Valitse varaus ennen QR-koodin lukemista.</p>
         <div class="booking-actions"><button type="button" class="outline" id="refreshBookings">Päivitä varaukset</button><button type="button" class="outline" id="newSamples" hidden>Luo testivarauksia</button></div>
       </section>
@@ -102,5 +107,6 @@
   <footer>SiNG BOX NORAEBANG · CLUB TESTI</footer>
 </body>
 </html>
+
 
 
