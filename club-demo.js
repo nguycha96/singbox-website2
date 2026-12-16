@@ -14,6 +14,7 @@
   let supa, session = null, activeCode = null, inspectedToken = null, deadline = 0, staffDeadline = 0;
   let polling = null, ticker = null, camera = null, cameraBusy = false, scanBusy = false, grantBusy = false, pollBusy = false, issueBusy = false;
   let stamps = 0, revision = 0;
+  let cameraEpoch=0, frameTimer=null, detector=null, frameCanvas=null, frameCtx=null, readStarted=0, lastScanHint="";
   const tell = (id, message, kind = "info") => {
     const el = $(id); el.textContent = message || ""; el.className = "message " + kind; el.hidden = !message;
   };
@@ -63,7 +64,7 @@
     }
     if(inspectedToken && !remaining(staffDeadline)){
       inspectedToken=null;$("grant").disabled=true;
-      tell("staffMessage",messages.expired,"error");
+      $("confirmPanel").classList.remove("ready");scanTell(messages.expired,"error");tell("staffMessage",messages.expired,"error");
     }
   }
   async function refreshPass() {
@@ -104,55 +105,131 @@
   function setNewPurchase(){
     $("purchaseRef").value="TEST-"+crypto.randomUUID().slice(0,8).toUpperCase();
   }
-  async function stopCamera() {
-    if(cameraBusy)return;
-    const reader=camera;camera=null;
-    if(reader){try{if(reader.isScanning)await reader.stop();reader.clear();}catch{}}
-    $("reader").hidden=true;$("cameraStart").hidden=false;$("cameraStart").disabled=false;$("cameraStop").hidden=true;
+  function scanTell(message,kind="info"){
+    lastScanHint=message;tell("scanStatus",message,kind);
   }
-  async function inspect(raw) {
+  async function stopCamera(announce=false){
+    cameraEpoch++;
+    if(frameTimer!==null){clearTimeout(frameTimer);frameTimer=null;}
+    cameraBusy=false;
+    const stream=camera;camera=null;detector=null;
+    if(stream)for(const track of stream.getTracks())track.stop();
+    const video=$("scannerVideo");
+    try{video.pause();video.srcObject=null;}catch{}
+    $("reader").hidden=true;$("cameraStart").hidden=false;$("cameraStart").disabled=false;$("cameraStop").hidden=true;
+    if(announce)scanTell("Kamera suljettu. Avaa se uudelleen tai liitä testikoodi käsin.");
+  }
+  function resetInspection(){
+    inspectedToken=null;staffDeadline=0;$("grant").disabled=true;$("confirmPanel").classList.remove("ready");
+  }
+  async function inspect(raw,source="manual"){
     if(scanBusy || grantBusy)return;
     const token=parseToken(raw);
-    inspectedToken=null;$("grant").disabled=true;staffDeadline=0;
-    if(!token){tell("staffMessage","Tämä ei ole kelvollinen SiNG BOXin testikoodi.","error");return;}
+    resetInspection();
+    if(!token){scanTell("Tämä ei ole kelvollinen SiNG BOXin testikoodi.","error");tell("staffMessage","Tämä ei ole kelvollinen SiNG BOXin testikoodi.","error");return;}
     scanBusy=true;$("checkCode").disabled=true;
     const generation=revision;
+    scanTell(source==="camera"?"QR-koodi luettu! Tarkistetaan koodia…":"Tarkistetaan testikoodia…");
+    tell("staffMessage","Tarkistetaan koodia…");
     try{
       const data=await rpc("inspect",token);
       if(generation!==revision)return;
-      if(!data.ok){tell("staffMessage",messages[data.reason]||"Koodi hylättiin.","error");return;}
+      if(!data.ok){
+        const message=messages[data.reason]||"Koodi hylättiin.";
+        scanTell(message,"error");tell("staffMessage",message,"error");return;
+      }
       inspectedToken=token;staffDeadline=performance.now()+Math.max(0,Date.parse(data.expires_at)-Date.parse(data.server_now)-1000);
-      $("grant").disabled=false;
-      tell("staffMessage","Koodi hyväksytty. Asiakkaalla on "+data.stamps+" testileimaa. Vahvista testiostos ennen koodin vanhenemista.","success");tick();
-    }catch(error){if(generation===revision)tell("staffMessage",errorText(error),"error");}
+      $("grant").disabled=false;$("confirmPanel").classList.add("ready");
+      const message="QR-koodi hyväksytty. Vahvista testiostos alla.";
+      scanTell(message,"success");
+      tell("staffMessage","Asiakkaalla on "+data.stamps+" testileimaa. Vahvista testiostos ennen koodin vanhenemista.","success");tick();
+      if(source==="camera"&&inspectedToken)$("grant").scrollIntoView?.({behavior:"smooth",block:"nearest"});
+    }catch(error){if(generation===revision){const message=errorText(error);scanTell(message,"error");tell("staffMessage",message,"error");}}
     finally{scanBusy=false;$("checkCode").disabled=false;}
   }
-  async function startCamera(){
-    if(cameraBusy || camera)return;
-    if(typeof window.Html5Qrcode!=="function"){
-      tell("staffMessage","QR-lukija ei latautunut. Liitä testikoodi käsin.","error");return;
-    }
-    if(!navigator.mediaDevices?.getUserMedia){
-      tell("staffMessage","Selain ei tue kameran käyttöä täällä. Liitä testikoodi käsin.","error");return;
-    }
-    cameraBusy=true;$("cameraStart").disabled=true;$("reader").hidden=false;
-    const generation=revision;
+  function cameraError(error){
+    if(["NotAllowedError","PermissionDeniedError","SecurityError"].includes(error?.name))return "Kameran käyttö estettiin. Salli kamera selaimen sivustoasetuksista ja kokeile uudelleen.";
+    if(error?.name==="NotFoundError")return "Laitteesta ei löytynyt kameraa. Kokeile puhelimella tai tabletilla.";
+    if(error?.name==="NotReadableError")return "Kamera on toisen sovelluksen käytössä. Sulje muut kamerasovellukset ja kokeile uudelleen.";
+    return "Kamera ei käynnistynyt. Kokeile selaimessa uudelleen tai liitä testikoodi käsin.";
+  }
+  async function readFrame(epoch){
+    if(epoch!==cameraEpoch||!camera)return;
+    const video=$("scannerVideo");
+    let decoded=null;
     try{
-      camera=new window.Html5Qrcode("reader",{formatsToSupport:[window.Html5QrcodeSupportedFormats.QR_CODE],verbose:false});
-      await camera.start({facingMode:"environment"},{fps:10,qrbox:{width:220,height:220}},async decoded=>{
-        if(cameraBusy || scanBusy || !camera)return;
-        if(!parseToken(decoded))return;
-        $("scanInput").value=decoded;await stopCamera();await inspect(decoded);
-      },()=>{});
-      $("cameraStart").hidden=true;$("cameraStop").hidden=false;
+      if(video.readyState>=2&&video.videoWidth&&video.videoHeight){
+        if(detector){
+          try{const hits=await detector.detect(video);decoded=hits?.find(x=>parseToken(x.rawValue))?.rawValue||hits?.[0]?.rawValue||null;}
+          catch{detector=null;}
+        }
+        if(!detector&&typeof window.jsQR!=="function")throw new Error("Decoder unavailable");
+        // Native decoding may not detect every QR. Use the independent JS decoder as a fallback.
+        if(!decoded&&typeof window.jsQR==="function"){
+          const scale=Math.min(1,1280/Math.max(video.videoWidth,video.videoHeight));
+          const width=Math.max(1,Math.round(video.videoWidth*scale)),height=Math.max(1,Math.round(video.videoHeight*scale));
+          if(!frameCanvas){frameCanvas=document.createElement("canvas");frameCtx=frameCanvas.getContext("2d",{willReadFrequently:true});}
+          if(frameCanvas.width!==width)frameCanvas.width=width;if(frameCanvas.height!==height)frameCanvas.height=height;
+          frameCtx.drawImage(video,0,0,width,height);
+          const pixels=frameCtx.getImageData(0,0,width,height);
+          decoded=window.jsQR(pixels.data,width,height,{inversionAttempts:"attemptBoth"})?.data||null;
+        }
+      }
+      if(epoch!==cameraEpoch||!camera)return;
+      if(decoded){
+        if(parseToken(decoded)){
+          $("scanInput").value=decoded;scanTell("QR-koodi luettu! Tarkistetaan koodia…");
+          // Stop synchronously, then validate. Do not wait for a camera library shutdown promise.
+          stopCamera();await inspect(decoded,"camera");return;
+        }
+        const msg="Tunnistettu QR ei ole SiNG BOXin testikoodi. Näytä asiakkaan leimapassin koodi.";
+        if(lastScanHint!==msg)scanTell(msg,"error");
+      }else if(performance.now()-readStarted>6500){
+        const msg="Etsitään koodia… Pidä puhelin noin 15–30 cm kamerasta, lisää näytön kirkkautta ja kokeile hieman eri etäisyyttä.";
+        if(lastScanHint!==msg)scanTell(msg);
+      }
     }catch(error){
-      tell("staffMessage","Kameraa ei saatu käyttöön. Salli kameran käyttö selaimessa tai liitä koodi käsin.","error");
-      const old=camera;camera=null;if(old){try{if(old.isScanning)await old.stop();old.clear();}catch{}}
-      $("reader").hidden=true;
-    }finally{
-      cameraBusy=false;$("cameraStart").disabled=false;
-      if(generation!==revision)await stopCamera();
+      if(epoch!==cameraEpoch)return;
+      stopCamera();
+      scanTell("QR-kuvan lukeminen epäonnistui. Käynnistä kamera uudelleen tai liitä testikoodi käsin.","error");return;
     }
+    if(epoch===cameraEpoch&&camera)frameTimer=setTimeout(()=>readFrame(epoch),180);
+  }
+  async function startCamera(){
+    if(cameraBusy||camera||scanBusy||grantBusy)return;
+    resetInspection();tell("staffMessage","");
+    if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){
+      scanTell("Kameran käyttö ei ole tässä selaimessa mahdollista. Avaa testisivu suoraan HTTPS-osoitteesta Chromessa tai Safarissa.","error");return;
+    }
+    if(typeof window.jsQR!=="function"&&typeof window.BarcodeDetector!=="function"){
+      scanTell("QR-lukijan ohjelma ei latautunut. Päivitä sivu tai liitä testikoodi käsin.","error");return;
+    }
+    cameraBusy=true;const epoch=++cameraEpoch;
+    $("cameraStart").disabled=true;$("cameraStop").hidden=false;
+    scanTell("Pyydetään kameran käyttöoikeutta…");
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false});
+      if(epoch!==cameraEpoch){for(const track of stream.getTracks())track.stop();return;}
+      camera=stream;
+      if(typeof window.BarcodeDetector==="function"){
+        try{
+          const available=typeof window.BarcodeDetector.getSupportedFormats==="function"?await window.BarcodeDetector.getSupportedFormats():["qr_code"];
+          if(epoch!==cameraEpoch)return;
+          if(available.includes("qr_code"))detector=new window.BarcodeDetector({formats:["qr_code"]});
+        }catch{detector=null;}
+      }
+      if(epoch!==cameraEpoch)return;
+      if(!detector&&typeof window.jsQR!=="function")throw new Error("Decoder unavailable");
+      const video=$("scannerVideo");$("reader").hidden=false;video.srcObject=stream;video.muted=true;
+      await video.play();
+      if(epoch!==cameraEpoch)return;
+      cameraBusy=false;$("cameraStart").hidden=true;$("cameraStop").hidden=false;
+      readStarted=performance.now();scanTell("Kamera on käynnissä. Näytä asiakkaan QR-koodi kameralle.");
+      readFrame(epoch);
+    }catch(error){
+      if(epoch!==cameraEpoch)return;
+      await stopCamera();scanTell(cameraError(error),"error");
+    }finally{if(epoch===cameraEpoch){cameraBusy=false;$("cameraStart").disabled=false;}}
   }
   async function grant(){
     if(grantBusy || !inspectedToken)return;
@@ -162,13 +239,13 @@
       const data=await rpc("grant",token,$("purchaseRef").value.trim());
       if(generation!==revision)return;
       if(!data.ok){
-        tell("staffMessage",messages[data.reason]||"Leimaa ei voitu lisätä.","error");
+        scanTell(messages[data.reason]||"Leimaa ei voitu lisätä.","error");tell("staffMessage",messages[data.reason]||"Leimaa ei voitu lisätä.","error");
         if(["purchase_used","purchase_required"].includes(data.reason) && remaining(staffDeadline)) $("grant").disabled=false;
-        else inspectedToken=null;
+        else {inspectedToken=null;$("confirmPanel").classList.remove("ready");}
         return;
       }
-      inspectedToken=null;
-      tell("staffMessage","Testileima tallennettu! Asiakkaalla on nyt "+data.stamps+" testileimaa.","success");
+      inspectedToken=null;$("confirmPanel").classList.remove("ready");
+      scanTell("Testileima tallennettu!","success");tell("staffMessage","Testileima tallennettu! Asiakkaalla on nyt "+data.stamps+" testileimaa.","success");
     }catch(error){
       if(generation===revision){tell("staffMessage",errorText(error)+" Tarkista koodi uudelleen ennen uutta yritystä.","error");inspectedToken=null;}
     }
@@ -219,9 +296,9 @@
       catch{tell("customerMessage","Kopioi testikoodi QR-kuvan alta käsin.");}
     });
     $("cameraStart").addEventListener("click",startCamera);
-    $("cameraStop").addEventListener("click",stopCamera);
-    $("checkCode").addEventListener("click",()=>inspect($("scanInput").value));
-    $("scanInput").addEventListener("input",()=>{inspectedToken=null;$("grant").disabled=true;});
+    $("cameraStop").addEventListener("click",()=>stopCamera(true));
+    $("checkCode").addEventListener("click",async()=>{if(camera||cameraBusy)await stopCamera();await inspect($("scanInput").value);});
+    $("scanInput").addEventListener("input",resetInspection);
     $("newPurchase").addEventListener("click",setNewPurchase);
     $("grant").addEventListener("click",grant);
     document.addEventListener("visibilitychange",()=>{if(!document.hidden){tick();refreshPass();}});
@@ -232,3 +309,4 @@
   }
   init().catch(error=>tell("globalMessage",errorText(error),"error"));
 })();
+

@@ -10,12 +10,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="club-demo.css?v=1">
+  <link rel="stylesheet" href="club-demo.css?v=3">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script defer src="vendor/jsqr-1.4.0.js"></script>
   <script defer src="raportti-config.js"></script>
-  <script defer src="club-demo.js?v=2"></script>
+  <script defer src="club-demo.js?v=3"></script>
 </head>
 <body>
   <header class="top">
@@ -61,12 +61,13 @@
         <h2>1. Skannaa asiakkaan koodi</h2>
         <button id="cameraStart" class="pink full">Avaa QR-lukija</button>
         <button id="cameraStop" class="outline full" hidden>Sulje kamera</button>
-        <div id="reader" hidden></div>
+        <div id="reader" hidden><video id="scannerVideo" playsinline muted autoplay aria-label="QR-lukijan kamera"></video><div class="scan-target" aria-hidden="true"></div></div>
+        <p id="scanStatus" class="message info" role="status" aria-live="polite">Avaa kamera ja näytä asiakkaan tuore QR-koodi.</p>
         <label class="manual-label" for="scanInput">Tai liitä testikoodi käsin</label>
         <input id="scanInput" placeholder="SINGBOX-DEMO:…" autocapitalize="off" autocomplete="off" spellcheck="false">
         <button id="checkCode" class="outline full">Tarkista koodi</button>
       </section>
-      <section class="panel">
+      <section class="panel" id="confirmPanel">
         <h2>2. Vahvista testiostos</h2>
         <label for="purchaseRef">Testiostoksen tunniste</label>
         <div class="purchase-row"><input id="purchaseRef" autocomplete="off" spellcheck="false"><button class="outline" id="newPurchase">Uusi</button></div>
@@ -81,3 +82,4 @@
   <footer>SiNG BOX NORAEBANG · CLUB TESTI</footer>
 </body>
 </html>
+
