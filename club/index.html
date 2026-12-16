@@ -9,8 +9,8 @@
 <title>SiNG BOX Club</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script><script defer src="../raportti-config.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="app.js?v=7"></script>
+<link rel="stylesheet" href="style.css?v=5">
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script><script defer src="../raportti-config.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="app.js?v=8"></script>
 </head>
 <body>
 <header class="header"><a class="brand" id="brandLink" href="./" aria-label="SiNG BOX Club"><span>SiNG BOX</span><small id="brandSubtitle">CLUB</small></a><div class="header-actions"><div class="club-languages" aria-label="Kieli" data-en-aria="Language"><button type="button" data-club-lang="fi" aria-label="Suomi" aria-pressed="true">FI</button><span aria-hidden="true">|</span><button type="button" data-club-lang="en" aria-label="English" aria-pressed="false">EN</button></div><button type="button" class="quiet" id="staffAccount" data-nav="account" hidden data-en="My account">Oma tunnus</button><button type="button" class="quiet" id="install" hidden data-en="Install app">Asenna sovellus</button></div></header>
@@ -60,10 +60,16 @@
     <form id="postForm">
      <input id="postId" type="hidden">
      <label><span data-en="Type">Tyyppi</span><select id="postKind"><option value="campaign" data-en="Campaign">Kampanja</option><option value="news" data-en="News">Uutinen</option></select></label>
-     <label><span data-en="Title">Otsikko</span><input id="postTitle" maxlength="120" required></label>
-     <label><span data-en="Content">Sisältö</span><textarea id="postBody" maxlength="4000" rows="5" required></textarea></label>
+     <fieldset class="post-language-fields"><legend>Suomi · FI</legend>
+     <label><span data-en="Finnish title">Suomenkielinen otsikko</span><input id="postTitle" lang="fi" maxlength="120" required></label>
+     <label><span data-en="Finnish content">Suomenkielinen sisältö</span><textarea id="postBody" lang="fi" maxlength="4000" rows="5" required></textarea></label>
+     </fieldset>
+     <fieldset class="post-language-fields"><legend>English · EN</legend>
+     <label><span data-en="English title">Englanninkielinen otsikko</span><input id="postTitleEn" lang="en" maxlength="120"></label>
+     <label><span data-en="English content">Englanninkielinen sisältö</span><textarea id="postBodyEn" lang="en" maxlength="4000" rows="5"></textarea></label>
+     </fieldset>
      <div class="date-row"><label><span data-en="Starts (optional)">Alkaa (valinnainen)</span><input id="postStart" placeholder="pp.kk.vvvv" data-en-placeholder="dd.mm.yyyy" inputmode="numeric"></label><label><span data-en="Last day (optional)">Viimeinen päivä (valinnainen)</span><input id="postEnd" placeholder="pp.kk.vvvv" data-en-placeholder="dd.mm.yyyy" inputmode="numeric"></label></div>
-     <p class="muted" data-en="Save as a draft first. Publish separately when the content is ready.">Tallenna ensin luonnokseksi. Julkaise erikseen, kun sisältö on valmis.</p><button id="savePost" type="submit" class="pink wide" data-en="Save draft">Tallenna luonnos</button><button id="clearPost" class="outline wide" type="button" data-en="New draft">Uusi luonnos</button>
+     <p class="muted" data-en="You can save an unfinished draft. Both language versions must be complete before publishing.">Voit tallentaa keskeneräisen luonnoksen. Molemmat kieliversiot on täytettävä ennen julkaisua.</p><button id="savePost" type="submit" class="pink wide" data-en="Save draft">Tallenna luonnos</button><button id="clearPost" class="outline wide" type="button" data-en="New draft">Uusi luonnos</button>
     </form>
    </div>
    <div class="panel"><h2 data-en="Posts">Julkaisut</h2><div id="adminPosts"></div></div>

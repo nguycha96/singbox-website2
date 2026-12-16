@@ -74,6 +74,9 @@
   "Testivaraukset luotu. Päivitä varaukset työntekijän tabletilla.": "Test bookings created. Refresh the bookings on the staff tablet.",
   "Kirjauduit ulos.": "Signed out.",
   "Testikoodi kopioitu.": "Test code copied.",
+  "Täytä englanninkielinen otsikko ja sisältö ennen julkaisua.": "Complete the English title and content before publishing.",
+  "Englanninkielinen otsikko tai sisältö puuttuu.": "The English title or content is missing.",
+  "Saatavana vain suomeksi.": "Available in Finnish only.",
   "Kopioi koodi QR-kuvan alta käsin.": "Copy the code manually below the QR image."
 };
  const validLang=value=>value==="fi"||value==="en";
@@ -116,7 +119,7 @@
  const formatter=new Intl.DateTimeFormat("fi-FI",{timeZone:"Europe/Helsinki",day:"2-digit",month:"2-digit",year:"numeric"});
  const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
  function tell(text,kind="info"){messageSource=text||"";const el=$("message");el.hidden=!text;el.textContent=tr(text)||"";el.className="feedback "+kind;}
- function explain(e){if(e?.code==="42501")return "Tähän toimintoon ei ole käyttöoikeutta tai jäsenrekisteröinti on suljettu.";if(e?.message?.includes("Invalid login credentials"))return "Tarkista sähköpostiosoite ja salasana.";if(e?.message?.includes("Email not confirmed"))return "Vahvista sähköpostiosoitteesi ensin.";return "Toiminto ei onnistunut. Tarkista tiedot ja verkkoyhteys.";}
+ function explain(e){if(e?.message?.includes("Täytä englanninkielinen otsikko ja sisältö"))return "Täytä englanninkielinen otsikko ja sisältö ennen julkaisua.";if(e?.code==="42501")return "Tähän toimintoon ei ole käyttöoikeutta tai jäsenrekisteröinti on suljettu.";if(e?.message?.includes("Invalid login credentials"))return "Tarkista sähköpostiosoite ja salasana.";if(e?.message?.includes("Email not confirmed"))return "Vahvista sähköpostiosoitteesi ensin.";return "Toiminto ei onnistunut. Tarkista tiedot ja verkkoyhteys.";}
  async function rpc(action,payload={}){const {data,error}=await supa.rpc("singbox_club_action",{p_action:action,p_payload:payload});if(error)throw error;return data;}
  async function pinAdmin(action,employee=null){const {data,error}=await supa.rpc("singbox_tablet_pin_admin",{p_action:action,p_employee_id:employee});if(error)throw error;if(!data?.ok)throw new Error("PIN request failed");return data;}
  function nav(name){
@@ -157,9 +160,12 @@
    if(!staffEntry||!role?.admin){$("adminPosts").replaceChildren();$("employees").replaceChildren();adminPosts=[];employees=[];if($("pinDialog").open)clearPinDialog();}
  }
  function dateLabel(date){return date?formatter.format(new Date(date)):"";}
+ function hasEnglish(post){return !!(post.title_en?.trim()&&post.body_en?.trim());}
+ function localizedPost(post){return language==="en"&&hasEnglish(post)?{title:post.title_en,body:post.body_en}:{title:post.title,body:post.body};}
  function postCard(post){
    const el=make("article","post "+post.kind),kicker=make("div","kicker",post.kind==="campaign"?tr("Kampanja"):tr("Uutinen"));
-   el.append(kicker,make("h3",null,post.title),make("p",null,post.body));
+   const content=localizedPost(post);el.append(kicker,make("h3",null,content.title),make("p",null,content.body));
+   if(language==="en"&&!hasEnglish(post))el.append(make("p","muted",tr("Saatavana vain suomeksi.")));
    if(post.published_at)el.append(make("p",null,tr("Julkaistu ")+dateLabel(post.published_at)));
    return el;
  }
@@ -172,7 +178,7 @@
  }
  async function loadPublic(){
    try{
-    const [feed,settings]=await Promise.all([supa.from("singbox_club_posts").select("id,kind,title,body,published_at,starts_at,ends_at").order("published_at",{ascending:false}).limit(100),supa.from("singbox_club_settings").select("registration_open").eq("id",true).single()]);
+    const [feed,settings]=await Promise.all([supa.from("singbox_club_posts").select("id,kind,title,body,title_en,body_en,published_at,starts_at,ends_at").order("published_at",{ascending:false}).limit(100),supa.from("singbox_club_settings").select("registration_open").eq("id",true).single()]);
     if(feed.error)throw feed.error;if(settings.error)throw settings.error;
     posts=feed.data||[];registrationOpen=!!settings.data.registration_open;renderPosts();updateAccount();
    }catch(e){tell("Julkaisuja ei saatu ladattua. Tarkista verkkoyhteys.","error");}
@@ -219,8 +225,8 @@
    for(let i=0;i<3;i++){const p=tz.formatToParts(new Date(utc)).find(x=>x.type==="timeZoneName")?.value||"GMT";const off=/GMT([+-])(\d{2}):(\d{2})/.exec(p);const minutes=off?(Number(off[2])*60+Number(off[3]))*(off[1]==="-"?-1:1):0;utc=target-minutes*60000;}
    return new Date(utc).toISOString();
  }
- function clearPost(){for(const id of ["postId","postTitle","postBody","postStart","postEnd"])$(id).value="";$("postKind").value="campaign";}
- function editPost(p){$("postId").value=p.id;$("postKind").value=p.kind;$("postTitle").value=p.title;$("postBody").value=p.body;$("postStart").value=dateLabel(p.starts_at);$("postEnd").value=p.ends_at?dateLabel(new Date(Date.parse(p.ends_at)-1000)):"";$("postTitle").focus();tell(p.published_at?"Huom: julkaistun sisällön muokkaaminen palauttaa sen luonnokseksi.":"Muokkaa luonnosta.");}
+ function clearPost(){for(const id of ["postId","postTitle","postBody","postTitleEn","postBodyEn","postStart","postEnd"])$(id).value="";$("postKind").value="campaign";}
+ function editPost(p){$("postId").value=p.id;$("postKind").value=p.kind;$("postTitle").value=p.title;$("postBody").value=p.body;$("postTitleEn").value=p.title_en||"";$("postBodyEn").value=p.body_en||"";$("postStart").value=dateLabel(p.starts_at);$("postEnd").value=p.ends_at?dateLabel(new Date(Date.parse(p.ends_at)-1000)):"";$("postTitle").focus();tell(p.published_at?"Huom: julkaistun sisällön muokkaaminen palauttaa sen luonnokseksi.":"Muokkaa luonnosta.");}
  function actionButton(label,action,p,style="outline"){const b=make("button",style,label);b.type="button";b.addEventListener("click",async()=>{b.disabled=true;try{await rpc(action,{id:p.id});tell(action==="post_publish"?"Julkaisu tallennettu. Se näkyy asiakkaille voimassaoloaikanaan.":"Julkaisu poistettu näkyvistä.","success");await Promise.all([loadAdmin(),loadPublic()]);}catch(e){tell(explain(e),"error");}finally{b.disabled=false;}});return b;}
  function clearPinDialog(){const dlg=$("pinDialog");if(dlg.open)dlg.close();$("pinDisplay").textContent="";$("pinEmployeeName").textContent="";}
  async function issueEmployeePin(emp,button){
@@ -235,9 +241,14 @@
    if(!adminPosts.length)box.append(make("p",null,tr("Ei vielä julkaisuja. Luo ensimmäinen luonnos yllä.")));
    for(const p of adminPosts){
     const row=make("div","admin-item");let state=!p.published_at?tr("Luonnos"):p.ends_at&&Date.parse(p.ends_at)<=Date.now()?tr("Päättynyt"):p.starts_at&&Date.parse(p.starts_at)>Date.now()?tr("Ajastettu"):tr("Julkaistu");
-    row.append(make("h3",null,p.title),make("p",null,(p.kind==="campaign"?tr("Kampanja"):tr("Uutinen"))+" · "+state+(p.starts_at?" · "+dateLabel(p.starts_at):"")+(p.ends_at?" – "+dateLabel(new Date(Date.parse(p.ends_at)-1000)):"")));
+    row.append(make("h3",null,localizedPost(p).title),make("p",null,(p.kind==="campaign"?tr("Kampanja"):tr("Uutinen"))+" · "+state+(p.starts_at?" · "+dateLabel(p.starts_at):"")+(p.ends_at?" – "+dateLabel(new Date(Date.parse(p.ends_at)-1000)):"")));
     const actions=make("div","actions"),edit=make("button","outline",tr("Muokkaa"));edit.type="button";edit.addEventListener("click",()=>editPost(p));actions.append(edit);
-    if(p.published_at)actions.append(actionButton(tr("Poista näkyvistä"),"post_unpublish",p));else actions.append(actionButton(tr("Julkaise"),"post_publish",p,"pink"));
+    if(p.published_at)actions.append(actionButton(tr("Poista näkyvistä"),"post_unpublish",p));else {
+      const publish=actionButton(tr("Julkaise"),"post_publish",p,"pink");
+      publish.disabled=!hasEnglish(p);
+      if(!hasEnglish(p))row.append(make("p","muted",tr("Englanninkielinen otsikko tai sisältö puuttuu.")));
+      actions.append(publish);
+    }
     row.append(actions);box.append(row);
    }
    const employeeBox=$("employees");employeeBox.replaceChildren();
@@ -265,7 +276,7 @@
    try{
      let start,end;try{start=dayToIso($("postStart").value);end=dayToIso($("postEnd").value,true);}catch{tell("Anna päivämäärät muodossa pp.kk.vvvv.","error");return;}
      if(start&&end&&Date.parse(end)<=Date.parse(start)){tell("Viimeinen päivä ei voi olla ennen alkamispäivää.","error");return;}
-     await rpc("post_save",{id:$("postId").value||null,kind:$("postKind").value,title:$("postTitle").value.trim(),body:$("postBody").value.trim(),starts_at:start,ends_at:end});
+     await rpc("post_save",{id:$("postId").value||null,kind:$("postKind").value,title:$("postTitle").value.trim(),body:$("postBody").value.trim(),title_en:$("postTitleEn").value.trim(),body_en:$("postBodyEn").value.trim(),starts_at:start,ends_at:end});
      clearPost();tell("Luonnos tallennettu. Voit julkaista sen Julkaisut-listasta.","success");await Promise.all([loadAdmin(),loadPublic()]);
    }catch(e){tell(explain(e),"error");}finally{btn.disabled=false;}
  }
