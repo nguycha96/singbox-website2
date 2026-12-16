@@ -4,7 +4,8 @@
  const E=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
  const kind={prefer:"Toivon vuoroa",available:"Minulle sopii",unavailable:"En voi työskennellä"};
  const local=v=>v?new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Helsinki",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(v)).replace(" ","T"):"";
- const date=v=>v?String(v).split("-").reverse().join("."):"–";
+ const D=window.SingboxDateTime;
+ const date=v=>D.formatDate(v)||"–";
  const deadline=v=>date(local(v).slice(0,10))+" klo "+local(v).slice(11,16);
  const today=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Helsinki",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
  const plus=(d,n)=>{const x=new Date(d+"T00:00:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
@@ -87,7 +88,7 @@
    }
    const open=!p.published_at&&Date.parse(p.preference_deadline)>Date.now();
    const h=E("div","wf-section-head");h.append(E("h2","","Työvuorotoiveet"),E("span","wf-chip "+(open?"available":"off"),open?"Ilmoittautuminen auki":"Ilmoittautuminen päättynyt"));b.append(h,E("p","wf-muted","Määräaika: "+deadline(p.preference_deadline)));
-   if(open)b.append(E("p","wf-muted","Valitse päivät ja mahdolliset kellonajat. Voit jättää muut päivät tyhjiksi. Työnantaja näkee toiveesi, mutta muut työntekijät eivät. Älä kirjoita arkaluonteisia henkilökohtaisia tietoja."));
+   if(open)b.append(E("p","wf-muted","Valitse päivät ja mahdolliset kellonajat (24 h, esim. 18:30). Voit jättää muut päivät tyhjiksi. Työnantaja näkee toiveesi, mutta muut työntekijät eivät. Älä kirjoita arkaluonteisia henkilökohtaisia tietoja."));
    else b.append(E("p","wf-muted","Voit katsoa aiemmin ilmoittamasi toiveet."));
    const list=E("div","worker-pref-list");
    for(let d=p.starts_on,n=0;d<=p.ends_on&&n<42;d=plus(d,1),n++){
@@ -95,12 +96,17 @@
      const row=E("div","worker-pref-row"),day=E("div","worker-pref-day"),fields=E("div","worker-pref-fields");
      day.append(E("strong","",weekday(d)),E("small","wf-muted",date(d)));
      const select=E("select");select.setAttribute("aria-label","Toive "+date(d));select.append(new Option("Ei toivetta",""));for(const [v,t] of Object.entries(kind))select.append(new Option(t,v));select.value=old?.kind||"";
-     const from=E("input"),until=E("input");from.type="time";until.type="time";from.value=old?.from_time?.slice(0,5)||"";until.value=old?.until_time?.slice(0,5)||"";
+     const from=E("input"),until=E("input");for(const input of [from,until]){
+       input.type="text";input.placeholder="hh:mm";input.inputMode="numeric";input.autocomplete="off";input.spellcheck=false;input.maxLength=5;
+       input.addEventListener("blur",()=>{const parsed=D.parseTime(input.value);if(parsed)input.value=parsed;});
+     }
+     from.value=old?.from_time?.slice(0,5)||"";until.value=old?.until_time?.slice(0,5)||"";
      const note=E("input");note.type="text";note.placeholder="Lisätieto (valinnainen)";note.maxLength=500;note.value=old?.note||"";
      const makeLabel=(t,input)=>{const l=E("label","wf-field");l.append(E("span","",t),input);return l;};
      fields.append(makeLabel("Toive",select),makeLabel("Alkaen",from),makeLabel("Asti",until),makeLabel("Lisätieto",note));
      row.append(day,fields);list.append(row);
-     const value=()=>({date:d,kind:select.value||null,from:select.value?from.value||null:null,until:select.value?until.value||null:null,note:select.value?note.value.trim()||null:null});
+     const timeValue=input=>input.value.trim()?(D.parseTime(input.value)||input.value.trim()):null;
+     const value=()=>({date:d,kind:select.value||null,from:select.value?timeValue(from):null,until:select.value?timeValue(until):null,note:select.value?note.value.trim()||null:null});
      const initial=value();const set=()=>{select.disabled=!open||saving;from.disabled=until.disabled=note.disabled=!open||saving||!select.value;row.classList.toggle("changed",JSON.stringify(value())!==JSON.stringify(initial));};
      select.addEventListener("change",()=>{if(!select.value){from.value="";until.value="";note.value="";}set();});
      for(const i of [from,until,note])i.addEventListener("input",set);
@@ -112,7 +118,13 @@
  async function savePreferences(p,button){
    if(saving)return;const changed=rows.filter(r=>JSON.stringify(r.value())!==JSON.stringify(r.initial)).map(r=>r.value());
    if(!changed.length){msg("workerNotice","Ei uusia muutoksia tallennettavaksi.");return;}
-   msg("workerError","");msg("workerNotice","");saving=true;$("workerPeriod").disabled=true;rows.forEach(r=>r.set());button.disabled=true;button.textContent="Tallennetaan…";const token=authVersion;
+   msg("workerError","");msg("workerNotice","");
+   for(const item of changed){
+     if((item.from&&!D.parseTime(item.from))||(item.until&&!D.parseTime(item.until))||Boolean(item.from)!==Boolean(item.until)){
+       msg("workerError",date(item.date)+": anna molemmat kellonajat 24 tunnin muodossa (esim. 14:00 ja 23:00) tai jätä molemmat tyhjiksi.");return;
+     }
+   }
+   saving=true;$("workerPeriod").disabled=true;rows.forEach(r=>r.set());button.disabled=true;button.textContent="Tallennetaan…";const token=authVersion;
    try{await rpc("singbox_workforce_preferences_save_batch",{p_period_id:p.id,p_items:changed});if(token!==authVersion)return;info=await rpc("singbox_workforce_employee_view");if(token!==authVersion)return;saving=false;render();msg("workerNotice","Työvuorotoiveet tallennettu.");}
    catch(e){if(token===authVersion)msg("workerError",e.message||"Tallennus epäonnistui.");}
    finally{if(token===authVersion){saving=false;$("workerPeriod").disabled=false;rows.forEach(r=>r.set());button.disabled=false;button.textContent="Tallenna kaikki toiveet";}}

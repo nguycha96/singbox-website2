@@ -3,7 +3,8 @@
   const E=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
   const H=(tag,text,cls)=>E(tag,cls,text);
   const btn=(text,cls,fn)=>{const b=H("button",text,cls||"secondary");b.type="button";b.addEventListener("click",fn);return b;};
-  const fmtDate=v=>v?String(v).split("-").reverse().join("."):"–";
+  const D=window.SingboxDateTime;
+  const fmtDate=v=>D.formatDate(v)||"–";
   const local=v=>v?new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Helsinki",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(v)).replace(" ","T"):"";
   const formatDT=v=>v?fmtDate(local(v).slice(0,10))+" klo "+local(v).slice(11,16):"–";
   const today=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Helsinki",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -148,9 +149,25 @@
     const box=E("label","wf-field");box.append(H("span",label));let input;
     if(type==="select"){input=E("select");for(const [v,t] of opts.options||[])input.append(new Option(t,v));}
     else if(type==="textarea"){input=E("textarea");input.rows=3;}
-    else{input=E("input");input.type=type;}
-    input.value=value??"";input.required=!!opts.required;if(opts.maxLength)input.maxLength=opts.maxLength;if(opts.min)input.min=opts.min;
-    box.append(input);if(opts.help)box.append(H("small",opts.help,"wf-muted"));return {box,input};
+    else{input=E("input");input.type=type==="date"||type==="datetime-local"?"text":type;}
+    const dateOnly=type==="date",dateTime=type==="datetime-local",isDate=dateOnly||dateTime;
+    const fmt=dateOnly?D.formatDate:D.formatDateTime,parse=dateOnly?D.parseDate:D.parseDateTime;
+    const formatHint=dateOnly?"pp.kk.vvvv":"pp.kk.vvvv hh:mm";
+    const write=v=>{input.value=isDate?fmt(v):v??"";};
+    const read=()=>{
+      if(!isDate)return input.value;
+      const parsed=parse(input.value);
+      if(!parsed)throw Error(label+": anna "+(dateOnly?"kelvollinen päivämäärä (esim. 16.12.2026).":"päivämäärä ja 24 tunnin kellonaika (esim. 16.12.2026 18:30)."));
+      return parsed;
+    };
+    write(value);input.required=!!opts.required;if(opts.maxLength)input.maxLength=opts.maxLength;if(opts.min)input.min=opts.min;
+    if(isDate){
+      input.placeholder=formatHint;input.autocomplete="off";input.spellcheck=false;input.maxLength=dateOnly?10:17;
+      input.addEventListener("blur",()=>{const parsed=parse(input.value);if(parsed)write(parsed);});
+    }
+    box.append(input);
+    if(isDate)box.append(H("small",dateOnly?"Muoto: pp.kk.vvvv":"Muoto: pp.kk.vvvv hh:mm (24 h)","wf-muted"));
+    if(opts.help)box.append(H("small",opts.help,"wf-muted"));return {box,input,read,write};
   }
   function closeDialog(){if(dialog){dialog.close();dialog.remove();dialog=null;}}
   function openForm(title,fields,onSave,onDelete){
@@ -177,20 +194,20 @@
     let start=today();const dow=new Date(start+"T00:00:00Z").getUTCDay();start=plus(start,(8-dow)%7||7);
     if(info.periods.length){const latest=info.periods.map(p=>p.ends_on).sort().at(-1);if(latest>=start)start=plus(latest,1);}
     const a=makeField("Jakso alkaa","date",start,{required:true}),b=makeField("Jakso päättyy","date",plus(start,13),{required:true}),deadline=makeField("Työvuorotoiveiden määräaika","datetime-local",plus(start,-3)+"T18:00",{required:true,help:"Suomen aika. Määräajan on oltava ennen jakson alkua."});
-    a.input.addEventListener("change",()=>{if(a.input.value){b.input.value=plus(a.input.value,13);deadline.input.value=plus(a.input.value,-3)+"T18:00";}});
-    openForm("Uusi työvuorojakso",[a,b,deadline],async()=>{const r=await action("period_create",{starts_on:a.input.value,ends_on:b.input.value,deadline_local:deadline.input.value});periodId=String(r.id);return r;});
+    a.input.addEventListener("change",()=>{const startDate=D.parseDate(a.input.value);if(startDate){b.write(plus(startDate,13));deadline.write(plus(startDate,-3)+"T18:00");}});
+    openForm("Uusi työvuorojakso",[a,b,deadline],async()=>{const r=await action("period_create",{starts_on:a.read(),ends_on:b.read(),deadline_local:deadline.read()});periodId=String(r.id);return r;});
   }
   function deadlineDialog(p){
     const f=makeField("Uusi määräaika","datetime-local",local(p.preference_deadline),{required:true});
-    openForm("Muuta toiveiden määräaikaa",[f],()=>action("period_deadline",{id:p.id,deadline_local:f.input.value}));
+    openForm("Muuta toiveiden määräaikaa",[f],()=>action("period_deadline",{id:p.id,deadline_local:f.read()}));
   }
   function shiftDialog(p,e,d,s){
     const employee=makeField("Työntekijä","select",String(e.id),{required:true,options:info.employees.filter(x=>x.active).map(x=>[String(x.id),x.name])});
     const from=makeField("Vuoro alkaa","datetime-local",s?local(s.starts_at):d+"T14:00",{required:true});
-    const until=makeField("Vuoro päättyy","datetime-local",s?local(s.ends_at):d+"T23:00",{required:true,help:"Yön yli jatkuvassa vuorossa valitse seuraavan päivän päivämäärä."});
+    const until=makeField("Vuoro päättyy","datetime-local",s?local(s.ends_at):d+"T23:00",{required:true,help:"Yön yli jatkuvassa vuorossa anna seuraavan päivän päivämäärä."});
     const label=makeField("Tehtävä / vuoron nimi","text",s?.label||"",{maxLength:120});
     const note=makeField("Viesti työntekijälle","textarea",s?.note||"",{maxLength:500,help:"Näkyy työntekijälle vasta julkaistussa vuorossa."});
-    openForm(s?"Muokkaa vuoroa":"Lisää vuoro",[employee,from,until,label,note],()=>action("shift_save",{id:s?.id??null,period_id:p.id,employee_id:Number(employee.input.value),start_local:from.input.value,end_local:until.input.value,label:label.input.value,note:note.input.value,expected_updated_at:s?.updated_at??null}),s?()=>action("shift_delete",{id:s.id,period_id:p.id,expected_updated_at:s.updated_at}):null);
+    openForm(s?"Muokkaa vuoroa":"Lisää vuoro",[employee,from,until,label,note],()=>action("shift_save",{id:s?.id??null,period_id:p.id,employee_id:Number(employee.input.value),start_local:from.read(),end_local:until.read(),label:label.input.value,note:note.input.value,expected_updated_at:s?.updated_at??null}),s?()=>action("shift_delete",{id:s.id,period_id:p.id,expected_updated_at:s.updated_at}):null);
   }
   function showInvite(result){
     if(invite){invite.close();invite.remove();}
