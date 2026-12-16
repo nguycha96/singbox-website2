@@ -19,11 +19,16 @@
   const fmtMoney = v => v == null ? "–" : money.format(Number(v));
   const pct = v => v == null ? "–" : decimal.format(Number(v)) + " %";
   const date = v => v ? String(v).split("-").reverse().join(".") : "–";
+  const clock = v => new Intl.DateTimeFormat("fi-FI",{timeZone:"Europe/Helsinki",hour:"2-digit",minute:"2-digit"}).format(new Date(v));
+  const deviceType = v => v==="staff"?"Henkilökunta":v==="customer"?"Asiakas":"Tuntematon";
+  const pendingCode = r => r.active && !!r.code_expires_at && Date.parse(r.code_expires_at)>Date.now();
+  const canPair = r => r.active && (r.device_type==="staff" || (r.device_type==="customer"&&r.room_id!=null));
   const nowDate = () => new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Helsinki",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const status = (active, on="Aktiivinen", off="Pois käytöstä") => el("span","pill"+(active?"":" off"),active?on:off);
   function mainText(name, sub) {const n=el("div","main-text",name||"–"); if(sub)n.append(el("small","sub-text",sub));return n;}
   const options = obj => Object.entries(obj).map(([v,label])=>({v,label}));
   let data={}, current="home", client=null, session=null, loading=false, saving=false, authVersion=0, edit=null, noticeTimer=null, listFilter="";
+  let pairingBusy=false, pairingTimer=null, pairingExpires=0, revoking=false;
   const nameOfRoom = id => data.rooms?.find(r=>String(r.id)===String(id))?.name || "Huone "+id;
   const nameOfOffer = id => data.offers?.find(r=>String(r.id)===String(id))?.title_fi || "Tarjous "+id;
   const matches = (id,list) => list.find(x=>String(x.id)===String(id));
@@ -100,23 +105,30 @@
       values:v=>({...v,...(v.exception_type!=="custom_hours"?{opens_at:null,closes_at:null,closes_next_day:false}:{}),...(v.exception_type!=="private_event"?{blocked_from:null,blocked_until:null}:{})}),
       columns:[["Päivä",r=>mainText(date(r.exception_date))],["Tyyppi",r=>labels.exceptions[r.exception_type]||r.exception_type],["Aika",r=>r.exception_type==="custom_hours"?hoursText(r):r.exception_type==="private_event"?time(r.blocked_from)+"–"+time(r.blocked_until):"Koko päivä"],["Varaus",r=>status(!r.blocks_booking,"Sallittu","Estetty")],["Viesti",r=>r.message_fi||"–"]],
       sort:(a,b)=>String(b.exception_date).localeCompare(String(a.exception_date))
+    },
+    devices:{
+      title:"Laitteet",desc:"Luo kertakäyttökoodi tai kirjaa tabletti etänä ulos. Uusi koodi mitätöi aiemmat käyttämättömät koodit; uloskirjaus vaatii uuden parituksen.",icon:"▣",single:"tabletti",add:null,
+      filter:()=>[{v:"staff",label:"Henkilökunnan tabletit"},{v:"customer",label:"Asiakastabletit"}],filterMatch:(r,v)=>r.device_type===v,
+      columns:[["Tabletti",r=>mainText(r.device_name,r.device_type==="customer"?(r.room_name||"Huonetta ei ole valittu"):"Henkilökunnan tabletti")],["Tyyppi",r=>deviceType(r.device_type)],["Huone",r=>r.room_name||"–"],["Paritus",r=>status(r.active,"Sallittu","Estetty")],["Parituskoodi",r=>pendingCode(r)?el("span","pill warn","Voimassa klo "+clock(r.code_expires_at)):el("span","pill off","Ei voimassa olevaa")]],
+      sort:(a,b)=>(a.device_type==="staff"?0:1)-(b.device_type==="staff"?0:1)||String(a.device_name).localeCompare(String(b.device_name),"fi")
     }
   };
   function message(id,text){const n=$(id);n.textContent=text||"";n.hidden=!text;}
   function notify(text){clearTimeout(noticeTimer);message("notice",text);if(text)noticeTimer=setTimeout(()=>message("notice",""),5000);}
   function errText(e){return e?.message||"Tapahtui odottamaton virhe. Yritä uudelleen.";}
-  function setLoading(flag){loading=flag;$("refreshButton").disabled=flag;$("refreshButton").textContent=flag?"Päivitetään…":"↻ Päivitä";$("addButton").disabled=flag;}
+  function setLoading(flag){loading=flag;$("refreshButton").disabled=flag||revoking;$("refreshButton").textContent=flag?"Päivitetään…":"↻ Päivitä";$("addButton").disabled=flag;$("revokeAllButton").disabled=flag||revoking||pairingBusy;}
   async function rpc(name,args){const {data:result,error}=await client.rpc(name,args);if(error)throw error;return result;}
   async function refresh(initial=false){
     if(loading&&!initial)return false;
     const token=authVersion;setLoading(true);message("pageError","");
     try{
-      const result=await rpc("singbox_admin_catalog");
+      const [catalog,devices]=await Promise.all([rpc("singbox_admin_catalog"),rpc("singbox_admin_devices")]);
+      const result=catalog?{...catalog,devices}:null;
       if(token!==authVersion)return false;
       if(!result||!Object.keys(pages).every(k=>Array.isArray(result[k])))throw new Error("Hallintapalvelin ei palauttanut odotettuja tietoja.");
       data=result;render();return true;
     } catch(e) {if(token!==authVersion)return false;if(initial)throw e;message("pageError",errText(e));return false;}
-    finally {if(token===authVersion)setLoading(false);}
+    finally {if(token===authVersion){setLoading(false);if(current==="devices")renderRows();}}
   }
   function showPage(page){
     if(page!=="home"&&!pages[page])return;
@@ -128,6 +140,8 @@
     const config=pages[current];$("breadTitle").textContent=config?.title||"Yleiskatsaus";
     document.querySelectorAll("[data-page]").forEach(b=>{const active=b.dataset.page===current;b.classList.toggle("active",active);if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
     $("homeView").hidden=current!=="home";$("listView").hidden=current==="home";
+    $("revokeAllButton").hidden=current!=="devices"||!(data.devices||[]).length;
+    $("revokeAllButton").disabled=loading||revoking||pairingBusy;
     if(current==="home"){renderHome();return;}
     $("pageTitle").textContent=config.title;$("pageDescription").textContent=config.desc;
     $("addButton").hidden=!config.add;$("addButton").textContent=config.add?"+ "+config.add.replace(/^Lisää /,"Lisää "):"";
@@ -160,7 +174,18 @@
       const tr=el("tr");
       for(const [,f,cl] of p.columns){const td=el("td",cl||"");const val=f(r);if(val instanceof Node)td.append(val);else td.textContent=String(val??"–");tr.append(td);}
       const td=el("td");const actions=el("div","row-actions");if(current==="offers"){const b=el("button","edit-button","Tuotteet");b.type="button";b.addEventListener("click",()=>{showPage("offer_items");listFilter=String(r.id);$("filterBox").value=listFilter;renderRows();});actions.append(b);}
-      const b=el("button","edit-button","Muokkaa");b.type="button";b.addEventListener("click",()=>openEdit(r));actions.append(b);td.append(actions);tr.append(td);fragment.append(tr);
+      if(current==="devices"){
+        const b=el("button","edit-button pairing-action",pendingCode(r)?"Luo uusi koodi":"Luo koodi");b.type="button";
+        b.disabled=!canPair(r)||pairingBusy||revoking||loading;b.setAttribute("aria-label",b.textContent+" – "+r.device_name);
+        if(!canPair(r))b.title=r.active?"Asiakastabletille on ensin määritettävä huone.":"Laite ei ole käytössä.";
+        b.addEventListener("click",()=>generatePairing(r));actions.append(b);
+        const end=el("button","edit-button revoke-action","Kirjaa ulos");end.type="button";end.disabled=revoking||pairingBusy||loading;
+        end.setAttribute("aria-label","Kirjaa ulos – "+r.device_name);
+        end.addEventListener("click",()=>revokePairings(r));actions.append(end);
+      }else{
+        const b=el("button","edit-button","Muokkaa");b.type="button";b.addEventListener("click",()=>openEdit(r));actions.append(b);
+      }
+      td.append(actions);tr.append(td);fragment.append(tr);
     }
     $("tableBody").replaceChildren(fragment);$("emptyState").hidden=rows.length!==0;$("rowCount").textContent=rows.length+" / "+(data[current]||[]).length+" tietuetta";
   }
@@ -240,8 +265,75 @@
     }catch(e){if(token===authVersion)message("editError",errText(e));}
     finally{if(token===authVersion)busy(false);}
   }
+  function clearPairing(){
+    clearInterval(pairingTimer);pairingTimer=null;pairingExpires=0;
+    $("pairingCode").value="";$("pairingResult").hidden=true;$("pairingProgress").hidden=true;
+    message("pairingError","");message("pairingFeedback","");$("pairingExpiry").textContent="";$("pairingDevice").textContent="";
+  }
+  function pairingControls(flag){
+    pairingBusy=flag;$("pairingClose").disabled=flag;$("pairingDone").disabled=flag;
+    $("pairingProgress").hidden=!flag;
+  }
+  function tickPairing(){
+    const remaining=Math.max(0,Math.ceil((pairingExpires-Date.now())/1000));
+    if(!remaining){
+      $("pairingCode").value="";$("pairingResult").hidden=true;clearInterval(pairingTimer);pairingTimer=null;
+      message("pairingError","Koodi on vanhentunut. Sulje ikkuna ja luo uusi koodi.");
+      if(current==="devices")renderRows();return;
+    }
+    const m=Math.floor(remaining/60),sec=String(remaining%60).padStart(2,"0");
+    $("pairingExpiry").textContent="Voimassa enintään klo "+clock(pairingExpires)+" · "+m+":"+sec+" jäljellä";
+  }
+  async function generatePairing(device){
+    if(pairingBusy||loading||revoking||!canPair(device)||$("pairingDialog").open)return;
+    const token=authVersion;clearPairing();
+    $("pairingTitle").textContent="Tabletin kertakäyttökoodi";
+    $("pairingDevice").textContent=device.device_name+" · "+deviceType(device.device_type)+(device.room_name?" · "+device.room_name:"");
+    pairingControls(true);$("pairingDialog").showModal();
+    try{
+      const result=await rpc("singbox_admin_generate_pairing_code",{p_device_id:device.id});
+      if(token!==authVersion)return;
+      if(!result||String(result.device_id)!==String(device.id)||typeof result.code!=="string"||!Number.isFinite(Date.parse(result.expires_at)))throw new Error("Palvelin ei vahvistanut koodin luomista. Sulje ikkuna ja yritä uudelleen.");
+      $("pairingCode").value=result.code;pairingExpires=Date.parse(result.expires_at);
+      $("pairingResult").hidden=false;
+      data.devices=data.devices.map(r=>String(r.id)===String(device.id)?{...r,code_expires_at:result.expires_at}:r);
+      tickPairing();if(pairingExpires>Date.now())pairingTimer=setInterval(tickPairing,1000);
+    }catch(e){if(token===authVersion)message("pairingError",errText(e));}
+    finally{if(token===authVersion){pairingControls(false);if(current==="devices")renderRows();}}
+  }
+  function closePairing(){
+    if(pairingBusy)return;
+    clearPairing();$("pairingDialog").close();
+    if(session)refresh();
+  }
+  async function copyPairing(){
+    const field=$("pairingCode");if(!field.value||Date.now()>=pairingExpires)return;
+    try{await navigator.clipboard.writeText(field.value);message("pairingFeedback","Koodi kopioitu.");}
+    catch{field.focus();field.select();message("pairingFeedback","Koodi on valittu. Kopioi se laitteen kopiointitoiminnolla.");}
+  }
+  async function revokePairings(device=null){
+    if(revoking||pairingBusy||loading||!session)return;
+    const all=device===null;
+    const prompt=all
+      ?"Kirjataanko KAIKKI tabletit ulos? Kaikki nykyiset paritukset ja käyttämättömät koodit lakkaavat toimimasta. Jokainen tabletti on paritettava uudella koodilla. Tilaukset ja muut tiedot säilyvät."
+      :"Kirjataanko "+device.device_name+" ulos? Tämän tabletin kaikki nykyiset paritukset ja käyttämättömät koodit lakkaavat toimimasta. Laite on paritettava uudella koodilla. Muut tabletit säilyvät käytössä.";
+    if(!window.confirm(prompt))return;
+    revoking=true;const token=authVersion;message("pageError","");$("revokeAllButton").disabled=true;$("refreshButton").disabled=true;$("logoutButton").disabled=true;
+    if(current==="devices")renderRows();
+    try{
+      const result=await rpc("singbox_admin_revoke_pairings",{p_device_id:all?null:device.id,p_all:all});
+      if(token!==authVersion)return;
+      if(!result||!Number.isInteger(result.revoked_devices)||result.revoked_devices<1)throw new Error("Palvelin ei vahvistanut uloskirjausta. Päivitä laitelista.");
+      data.devices=data.devices.map(r=>all||String(r.id)===String(device.id)?{...r,code_expires_at:null}:r);
+      if(current==="devices")renderRows();
+      notify(all?result.revoked_devices+" tablettia kirjattu ulos. Uudet parituskoodit tarvitaan.":device.device_name+" kirjattu ulos. Laite tarvitsee uuden parituskoodin.");
+      await refresh();
+    }catch(e){if(token===authVersion)message("pageError",errText(e));}
+    finally{if(token===authVersion){revoking=false;$("revokeAllButton").disabled=loading||pairingBusy;$("refreshButton").disabled=loading;$("logoutButton").disabled=false;if(current==="devices")renderRows();}}
+  }
   function exit(){
-    authVersion++;session=null;data={};edit=null;loading=false;busy(false);setLoading(false);
+    authVersion++;session=null;data={};edit=null;loading=false;revoking=false;busy(false);setLoading(false);
+    pairingControls(false);clearPairing();if($("pairingDialog").open)$("pairingDialog").close();
     if($("editDialog").open)$("editDialog").close();
     $("app").hidden=true;$("loginPanel").hidden=false;$("sessionEmail").textContent="";$("password").value="";
     message("pageError","");notify("");$("tableBody").replaceChildren();$("tableHead").replaceChildren();$("editFields").replaceChildren();$("overviewMetrics").replaceChildren();$("overviewCards").replaceChildren();
@@ -272,4 +364,9 @@
   $("editDialog").addEventListener("cancel",e=>{e.preventDefault();closeEdit();});
   $("editForm").addEventListener("submit",e=>{e.preventDefault();save();});
   $("deleteButton").addEventListener("click",()=>save(true));
+  $("pairingClose").addEventListener("click",closePairing);
+  $("pairingDone").addEventListener("click",closePairing);
+  $("revokeAllButton").addEventListener("click",()=>revokePairings());
+  $("copyPairing").addEventListener("click",copyPairing);
+  $("pairingDialog").addEventListener("cancel",e=>{e.preventDefault();closePairing();});
 })();

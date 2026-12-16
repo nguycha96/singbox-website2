@@ -46,6 +46,7 @@
         <button type="button" class="nav-link" data-page="pricing_rules"><span class="nav-icon">€</span> Huoneiden hinnat</button>
         <button type="button" class="nav-link" data-page="opening_hours"><span class="nav-icon">◷</span> Aukioloajat</button>
         <button type="button" class="nav-link" data-page="opening_exceptions"><span class="nav-icon">▦</span> Poikkeusaukiolot</button>
+        <button type="button" class="nav-link" data-page="devices"><span class="nav-icon">▣</span> Laitteet</button>
         <div class="nav-caption">Muut palvelut</div>
         <a class="nav-link" href="raportti.html" target="_blank" rel="noopener"><span class="nav-icon">▥</span> Myyntiraportit <span class="external">↗</span></a>
         <a class="nav-link" href="index.html" target="_blank" rel="noopener"><span class="nav-icon">↗</span> Verkkosivu <span class="external">↗</span></a>
@@ -66,7 +67,7 @@
         <section id="listView" hidden>
           <div class="page-heading">
             <div><h1 id="pageTitle"></h1><p id="pageDescription"></p></div>
-            <button type="button" class="primary" id="addButton">+ Lisää</button>
+            <div class="heading-actions"><button type="button" class="danger" id="revokeAllButton" hidden>Kirjaa kaikki tabletit ulos</button><button type="button" class="primary" id="addButton">+ Lisää</button></div>
           </div>
           <div class="table-panel">
             <div class="table-toolbar">
@@ -91,6 +92,24 @@
       </div>
       <footer class="dialog-footer"><button type="button" class="danger" id="deleteButton" hidden>Poista</button><div class="dialog-actions"><button type="button" id="cancelButton" class="secondary">Peruuta</button><button type="submit" id="saveButton" class="primary">Tallenna</button></div></footer>
     </form>
+  </dialog>
+  <dialog id="pairingDialog" aria-labelledby="pairingTitle">
+    <div class="edit-form">
+      <header class="dialog-header"><div><span class="eyebrow">Tabletin paritus</span><h2 id="pairingTitle">Luo kertakäyttökoodi</h2></div><button id="pairingClose" class="icon-btn" type="button" aria-label="Sulje parituskoodi">×</button></header>
+      <div class="dialog-scroll">
+        <p id="pairingDevice" class="pairing-device"></p>
+        <p id="pairingProgress" role="status">Luodaan uutta koodia…</p>
+        <div id="pairingResult" hidden>
+          <label for="pairingCode">Kertakäyttökoodi</label>
+          <div class="pairing-code-row"><input id="pairingCode" readonly autocomplete="off" spellcheck="false" aria-describedby="pairingExpiry"><button id="copyPairing" type="button" class="primary">Kopioi</button></div>
+          <p id="pairingExpiry" class="pairing-expiry"></p>
+          <p id="pairingFeedback" class="pairing-feedback" role="status" hidden></p>
+          <p class="hint">Syötä tai liitä koodi valitun tabletin paritusnäkymään. Koodi toimii vain kerran. Sitä ei näytetä uudelleen, kun suljet tämän ikkunan.</p>
+        </div>
+        <p id="pairingError" class="error" role="alert" hidden></p>
+      </div>
+      <footer class="dialog-footer"><div class="dialog-actions"><button type="button" id="pairingDone" class="secondary">Sulje</button></div></footer>
+    </div>
   </dialog>
 </body>
 </html>

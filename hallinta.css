@@ -12,3 +12,17 @@ dialog{border:none;border-radius:16px;padding:0;width:min(680px,calc(100% - 24px
 @media(max-width:1050px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.content{padding:25px}.topbar{padding:0 25px}}
 @media(max-width:760px){.login-layout{grid-template-columns:1fr}.login-art{min-height:170px;padding:26px;gap:25px}.login-art-content{margin:0}.login-art h2{font-size:34px;margin:0}.login-art h2 br{display:none}.login-art p,.pink-line{display:none}.login-main{padding:35px 20px}.app-layout{display:block}.sidebar{display:none;position:fixed;top:60px;height:calc(100dvh - 60px);width:min(300px,85vw);box-shadow:0 5px 30px #0005}.app-layout.menu-open .sidebar{display:flex}.topbar{height:60px;padding:0 15px}.mobile-menu{display:block;border:0;background:transparent;font-size:24px;padding:3px;color:var(--ink)}.breadcrumb{flex:1;font-size:12px}.breadcrumb>span{margin:0 3px}.content{padding:20px 14px}.page-heading{margin-bottom:19px;align-items:flex-start}.page-heading h1{font-size:27px}.page-heading p{font-size:13px}.primary,.secondary,.danger{padding:9px 11px;font-size:13px}.table-toolbar{padding:12px;flex-wrap:wrap}.search-wrap{max-width:none;min-width:160px}.row-count{margin-left:0}.metric-grid,.overview-grid{gap:10px}.metric{padding:15px}.metric strong{font-size:28px}.overview-card{padding:14px;min-height:142px}.overview-card strong{font-size:15px}.overview-card p{font-size:12px}.dialog-header,.dialog-footer{padding:15px}.dialog-scroll{padding:16px}.form-grid{gap:13px}}
 @media(max-width:450px){.form-grid{grid-template-columns:1fr}.overview-grid{grid-template-columns:1fr}.overview-card{min-height:0}.breadcrumb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dialog-footer{flex-wrap:wrap}.dialog-actions{margin-left:auto}.row-count{margin-left:auto}}
+
+/* Tabletin kertakäyttökoodi – näkyy ainoastaan luomisikkunassa. */
+.pairing-device{font-weight:650;font-size:16px;margin:0 0 17px;color:var(--ink)}
+.pairing-code-row{display:flex;align-items:stretch;gap:8px;margin:9px 0 12px}
+#pairingCode{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:clamp(15px,3.8vw,23px);font-weight:700;letter-spacing:1px;background:#fcf7fa;border-color:#e6c6d6;padding:14px 12px;min-width:0}
+.pairing-expiry{color:#8f345b;font-size:13px;font-weight:650;line-height:1.55}
+.pairing-feedback{color:#286c43;font-size:13px;font-weight:600;line-height:1.5}
+#pairingResult .hint{margin-top:16px;margin-bottom:0}
+#pairingProgress{color:var(--muted);font-size:14px}
+@media(max-width:450px){.pairing-code-row{flex-direction:column}.pairing-code-row .primary{width:100%}#pairingCode{font-size:18px}}
+
+.heading-actions{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.edit-button.revoke-action{color:#aa344f;border-color:#efc9d4}.edit-button.revoke-action:hover{background:#fff0f2;border-color:#d97d98}
+@media(max-width:760px){.page-heading:has(#revokeAllButton:not([hidden])){flex-direction:column;align-items:stretch}.heading-actions{justify-content:flex-start}.row-actions{flex-wrap:wrap;justify-content:flex-start;min-width:132px}}

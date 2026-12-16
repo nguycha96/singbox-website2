@@ -215,6 +215,48 @@ if (staffApp) {
 
 validateStoredStaffDevice();
 
+/* Hallintapaneelin etäuloskirjaus. Palvelin mitätöi vanhan UUID:n heti;
+   avoin tabletti tarkistaa sen 15 sekunnin välein ja palatessa näkymään. */
+let lastStaffPairingUuid = localStorage.getItem(STAFF_DEVICE_STORAGE_KEY);
+let checkingStaffPairing = false;
+async function checkStaffPairingRevoked() {
+    if (checkingStaffPairing) return;
+    const uuid = localStorage.getItem(STAFF_DEVICE_STORAGE_KEY);
+    if (!uuid) {
+        if (lastStaffPairingUuid) {
+            lastStaffPairingUuid = null;
+            showPairingScreen();
+            window.location.reload();
+        }
+        return;
+    }
+    lastStaffPairingUuid = uuid;
+    checkingStaffPairing = true;
+    try {
+        const { data, error } = await staffSupabaseClient.rpc("validate_staff_device", { p_device_uuid: uuid });
+        // Yhteysvirhe ei yksin mitätöi paritusta. Suojaus tehdään aina palvelimella.
+        if (!error && data === false && localStorage.getItem(STAFF_DEVICE_STORAGE_KEY) === uuid) {
+            localStorage.removeItem(STAFF_DEVICE_STORAGE_KEY);
+            lastStaffPairingUuid = null;
+            showPairingScreen();
+            // Sivun uudelleenlataus tyhjentää aiemmin ladatut käyttöliittymätiedot.
+            window.location.reload();
+        }
+    } catch (error) {
+        // Verkkokatkos: tarkistetaan uudelleen seuraavalla kierroksella.
+    } finally {
+        checkingStaffPairing = false;
+    }
+}
+setInterval(checkStaffPairingRevoked, 15000);
+window.addEventListener("focus", checkStaffPairingRevoked);
+document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkStaffPairingRevoked();
+});
+window.addEventListener("storage", event => {
+    if (event.key === STAFF_DEVICE_STORAGE_KEY) checkStaffPairingRevoked();
+});
+
 /* =========================================================
    SUPABASE
 ========================================================= */

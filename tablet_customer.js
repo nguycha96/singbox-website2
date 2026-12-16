@@ -236,6 +236,48 @@ document.addEventListener(
     }
 );
 
+/* Hallintapaneelin etäuloskirjaus. Palvelin mitätöi vanhan UUID:n heti;
+   avoin tabletti tarkistaa sen 15 sekunnin välein ja palatessa näkymään. */
+let lastCustomerPairingUuid = localStorage.getItem(CUSTOMER_DEVICE_STORAGE_KEY);
+let checkingCustomerPairing = false;
+async function checkCustomerPairingRevoked() {
+    if (checkingCustomerPairing) return;
+    const uuid = localStorage.getItem(CUSTOMER_DEVICE_STORAGE_KEY);
+    if (!uuid) {
+        if (lastCustomerPairingUuid) {
+            lastCustomerPairingUuid = null;
+            showCustomerPairingScreen();
+            window.location.reload();
+        }
+        return;
+    }
+    lastCustomerPairingUuid = uuid;
+    checkingCustomerPairing = true;
+    try {
+        const { data, error } = await supabaseClient.rpc("validate_customer_device", { p_device_uuid: uuid });
+        // Yhteysvirhe ei yksin mitätöi paritusta. Suojaus tehdään aina palvelimella.
+        if (!error && data === false && localStorage.getItem(CUSTOMER_DEVICE_STORAGE_KEY) === uuid) {
+            localStorage.removeItem(CUSTOMER_DEVICE_STORAGE_KEY);
+            lastCustomerPairingUuid = null;
+            showCustomerPairingScreen();
+            // Sivun uudelleenlataus tyhjentää aiemmin ladatut käyttöliittymätiedot.
+            window.location.reload();
+        }
+    } catch (error) {
+        // Verkkokatkos: tarkistetaan uudelleen seuraavalla kierroksella.
+    } finally {
+        checkingCustomerPairing = false;
+    }
+}
+setInterval(checkCustomerPairingRevoked, 15000);
+window.addEventListener("focus", checkCustomerPairingRevoked);
+document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkCustomerPairingRevoked();
+});
+window.addEventListener("storage", event => {
+    if (event.key === CUSTOMER_DEVICE_STORAGE_KEY) checkCustomerPairingRevoked();
+});
+
 /* =========================================================
    CUSTOMER TABLET — PRODUCTS
 ========================================================= */
