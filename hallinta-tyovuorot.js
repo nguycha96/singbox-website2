@@ -98,7 +98,7 @@
     const controls=E("div","wf-periodbar");
     const select=E("select");select.setAttribute("aria-label","Työvuorojakso");
     if(!info.periods.length)select.append(new Option("Ei vielä jaksoja",""));
-    for(const p of info.periods)select.append(new Option(fmtDate(p.starts_on)+" – "+fmtDate(p.ends_on),String(p.id)));
+    for(const p of info.periods)select.append(new Option(D.periodLabel(p.starts_on,p.ends_on),String(p.id)));
     select.value=periodId;select.addEventListener("change",()=>{periodId=select.value;render();});
     controls.append(select,btn("+ Uusi jakso","primary",()=>periodDialog()));root.append(controls);
     const p=period();
@@ -107,7 +107,7 @@
     const publication=p.published_at?(p.published_version===p.draft_version?"Julkaistu":"Julkaisuun on muutoksia"):"Luonnos";
     const top=E("div","wf-summary"),summary=E("div","wf-summary-info"),ops=E("div","wf-actions");
     summary.append(H("span",publication,"wf-chip "+(p.published_at&&p.published_version===p.draft_version?"available":"prefer")),
-      H("strong",fmtDate(p.starts_on)+" – "+fmtDate(p.ends_on)),H("p","Toiveiden määräaika: "+formatDT(p.preference_deadline),"wf-muted"),
+      H("strong",D.periodLabel(p.starts_on,p.ends_on)),H("p","Toiveiden määräaika: "+formatDT(p.preference_deadline),"wf-muted"),
       H("p",shifts.length+" vuoroa · "+number(shifts.reduce((a,s)=>a+hours(s),0))+" h · "+ps.length+" toivetta","wf-muted"));
     if(p.published_at)summary.append(H("p","Viimeksi julkaistu: "+formatDT(p.published_at),"wf-muted"));
     if(conflicts)summary.append(H("p",conflicts+" vuoroa poikkeaa ilmoitetusta toiveesta.","wf-conflict-label"));

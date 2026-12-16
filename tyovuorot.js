@@ -65,7 +65,7 @@
    const select=$("workerPeriod");select.replaceChildren();
    if(!selected())current=String((info.periods.filter(p=>p.ends_on>=today()).sort((a,b)=>a.starts_on.localeCompare(b.starts_on))[0]||info.periods[0])?.id||"");
    if(!info.periods.length)select.append(new Option("Ei vielä työvuorojaksoja",""));
-   for(const p of info.periods)select.append(new Option(date(p.starts_on)+" – "+date(p.ends_on),String(p.id)));
+   for(const p of info.periods)select.append(new Option(D.periodLabel(p.starts_on,p.ends_on),String(p.id)));
    select.value=current;renderPeriod();
  }
  function renderPeriod(){

@@ -26,5 +26,20 @@
     const d=parseDate(m[1]),t=parseTime(m[2]);
     return d&&t?d+"T"+t:null;
   }
-  window.SingboxDateTime=Object.freeze({formatDate,formatDateTime,parseDate,parseTime,parseDateTime});
+  // ISO 8601: viikko alkaa maanantaina, viikko 1 sisältää vuoden
+  // ensimmäisen torstain. UTC-laskenta välttää kesäajan vaikutukset.
+  function isoWeek(iso){
+    const date=new Date(iso+"T00:00:00Z");
+    if(Number.isNaN(date.getTime()))return null;
+    date.setUTCDate(date.getUTCDate()+4-(date.getUTCDay()||7));
+    const year=date.getUTCFullYear(),jan1=new Date(Date.UTC(year,0,1));
+    return {year,week:Math.ceil(((date-jan1)/86400000+1)/7)};
+  }
+  function periodLabel(start,end){
+    const dates=formatDate(start)+" – "+formatDate(end),first=isoWeek(start),last=isoWeek(end);
+    if(!first||!last)return dates;
+    const week=first.year===last.year&&first.week===last.week?String(first.week):first.week+"–"+last.week;
+    return dates+" (vko "+week+")";
+  }
+  window.SingboxDateTime=Object.freeze({formatDate,formatDateTime,parseDate,parseTime,parseDateTime,isoWeek,periodLabel});
 })();
