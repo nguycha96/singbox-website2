@@ -1606,15 +1606,12 @@ function drawRooms() {
 
             <img
                 class="room-image"
-                src="${room.image}"
-                alt="${room.title}"
+                alt=""
             >
 
             <div class="room-info">
 
-                <h3>
-                    ${room.title}
-                </h3>
+                <h3></h3>
 
                 <div class="room-meta">
                     ${capacityText}
@@ -1644,6 +1641,12 @@ function drawRooms() {
             </div>
         `;
 
+
+        // Hallintapaneelista tulevat huonetiedot ovat tekstiä, eivät HTML:ää.
+        const roomImage = card.querySelector(".room-image");
+        roomImage.src = room.image || "";
+        roomImage.alt = room.title || "";
+        card.querySelector(".room-info h3").textContent = room.title || "";
 
         const timeGrid =
             card.querySelector(".time-grid");
@@ -2343,3 +2346,4 @@ async function initializeBooking() {
 
 
 initializeBooking();
+
