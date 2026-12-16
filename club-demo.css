@@ -3,3 +3,6 @@
 
 
 #reader{position:relative;min-height:180px;max-width:100%;isolation:isolate}#scannerVideo{display:block;width:100%;height:auto;max-height:62vh;min-height:180px;background:#001b14;object-fit:contain}.scan-target{position:absolute;inset:16%;border:2px solid #d7a846;border-radius:12px;pointer-events:none;box-shadow:0 0 0 1px #001b1460}#scanStatus{margin:12px 0 0}#confirmPanel.ready{border-color:#d7a846;box-shadow:0 0 0 2px #d7a84645}
+
+
+#confirmPanel.confirm-panel{padding:16px;margin-top:12px;border:1px solid #d7a846;border-radius:12px;background:#fff9e9}.confirm-head{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:17px}.confirm-head span{font-size:13px;font-weight:650;color:#a40950;white-space:nowrap;font-variant-numeric:tabular-nums}.confirm-panel p{font-size:14px;margin:9px 0}.confirm-panel #grant{font-size:17px;min-height:53px}.receipt-details{font-size:13px;color:var(--muted);margin-top:12px}.receipt-details summary{cursor:pointer}.receipt-details label{margin-top:8px}

@@ -62,9 +62,11 @@
       $("countdown").textContent=seconds+" s";
       if(!seconds) clearQR("Koodi vanheni. Luo uusi koodi.");
     }
-    if(inspectedToken && !remaining(staffDeadline)){
-      inspectedToken=null;$("grant").disabled=true;
-      $("confirmPanel").classList.remove("ready");scanTell(messages.expired,"error");tell("staffMessage",messages.expired,"error");
+    if(inspectedToken&&!grantBusy){
+      const seconds=remaining(staffDeadline);$("staffSeconds").textContent=seconds+" s jäljellä";
+      if(!seconds){
+        resetInspection();scanTell(messages.expired,"error");tell("staffMessage",messages.expired,"error");
+      }
     }
   }
   async function refreshPass() {
@@ -120,7 +122,7 @@
     if(announce)scanTell("Kamera suljettu. Avaa se uudelleen tai liitä testikoodi käsin.");
   }
   function resetInspection(){
-    inspectedToken=null;staffDeadline=0;$("grant").disabled=true;$("confirmPanel").classList.remove("ready");
+    inspectedToken=null;staffDeadline=0;$("grant").disabled=true;$("grant").textContent="Lisää 1 testileima →";$("confirmPanel").hidden=true;$("confirmPanel").classList.remove("ready");
   }
   async function inspect(raw,source="manual"){
     if(scanBusy || grantBusy)return;
@@ -139,10 +141,10 @@
         scanTell(message,"error");tell("staffMessage",message,"error");return;
       }
       inspectedToken=token;staffDeadline=performance.now()+Math.max(0,Date.parse(data.expires_at)-Date.parse(data.server_now)-1000);
-      $("grant").disabled=false;$("confirmPanel").classList.add("ready");
-      const message="QR-koodi hyväksytty. Vahvista testiostos alla.";
+      $("grant").disabled=false;$("confirmPanel").hidden=false;$("confirmPanel").classList.add("ready");
+      const message="QR-koodi tunnistettu. Paina Lisää 1 testileima.";
       scanTell(message,"success");
-      tell("staffMessage","Asiakkaalla on "+data.stamps+" testileimaa. Vahvista testiostos ennen koodin vanhenemista.","success");tick();
+      tell("staffMessage","Asiakkaalla on nyt "+data.stamps+" testileimaa. Uutta leimaa ei ole vielä lisätty.","info");tick();
       if(source==="camera"&&inspectedToken)$("grant").scrollIntoView?.({behavior:"smooth",block:"nearest"});
     }catch(error){if(generation===revision){const message=errorText(error);scanTell(message,"error");tell("staffMessage",message,"error");}}
     finally{scanBusy=false;$("checkCode").disabled=false;}
@@ -232,22 +234,37 @@
     }finally{if(epoch===cameraEpoch){cameraBusy=false;$("cameraStart").disabled=false;}}
   }
   async function grant(){
-    if(grantBusy || !inspectedToken)return;
+    if(grantBusy)return;
+    if(!inspectedToken||!remaining(staffDeadline)){
+      resetInspection();scanTell(messages.expired,"error");tell("staffMessage",messages.expired,"error");return;
+    }
     const generation=revision, token=inspectedToken;
-    grantBusy=true;$("grant").disabled=true;
+    grantBusy=true;$("grant").disabled=true;$("grant").textContent="Tallennetaan leimaa…";
+    scanTell("Tallennetaan testileimaa tietokantaan…");
+    tell("staffMessage","");
     try{
       const data=await rpc("grant",token,$("purchaseRef").value.trim());
       if(generation!==revision)return;
       if(!data.ok){
-        scanTell(messages[data.reason]||"Leimaa ei voitu lisätä.","error");tell("staffMessage",messages[data.reason]||"Leimaa ei voitu lisätä.","error");
-        if(["purchase_used","purchase_required"].includes(data.reason) && remaining(staffDeadline)) $("grant").disabled=false;
-        else {inspectedToken=null;$("confirmPanel").classList.remove("ready");}
+        const message=messages[data.reason]||"Leimaa ei voitu lisätä.";
+        scanTell(message,"error");tell("staffMessage",message,"error");
+        if(["purchase_used","purchase_required"].includes(data.reason) && remaining(staffDeadline)){
+          $("grant").disabled=false;$("grant").textContent="Lisää 1 testileima →";
+          $("confirmPanel").querySelector("details").open=true;
+        }else resetInspection();
         return;
       }
-      inspectedToken=null;$("confirmPanel").classList.remove("ready");
-      scanTell("Testileima tallennettu!","success");tell("staffMessage","Testileima tallennettu! Asiakkaalla on nyt "+data.stamps+" testileimaa.","success");
+      resetInspection();
+      scanTell("✓ 1 testileima tallennettu! Asiakkaalla nyt "+data.stamps+" testileimaa.","success");
+      tell("staffMessage","Leima päivittyy asiakkaan passiin automaattisesti. Voit avata QR-lukijan seuraavaa testiostosta varten.","success");
+      // Generate a new reference only after the current simulated purchase was saved.
+      setNewPurchase();
     }catch(error){
-      if(generation===revision){tell("staffMessage",errorText(error)+" Tarkista koodi uudelleen ennen uutta yritystä.","error");inspectedToken=null;}
+      if(generation===revision){
+        resetInspection();
+        const message=errorText(error)+" Tarkista koodi uudelleen ennen uutta yritystä.";
+        scanTell(message,"error");tell("staffMessage",message,"error");
+      }
     }
     finally{grantBusy=false;}
   }
@@ -257,7 +274,7 @@
     if(ticker)clearInterval(ticker);
     await stopCamera();
     if(generation!==revision)return;
-    clearQR("");inspectedToken=null;$("grant").disabled=true;
+    clearQR("");resetInspection();
     $("login").hidden=true;$("customer").hidden=true;$("staff").hidden=true;$("logout").hidden=!session;
     tell("globalMessage","");
     if(!session){$("login").hidden=false;return;}
@@ -309,4 +326,5 @@
   }
   init().catch(error=>tell("globalMessage",errorText(error),"error"));
 })();
+
 

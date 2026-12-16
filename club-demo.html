@@ -10,12 +10,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="club-demo.css?v=3">
+  <link rel="stylesheet" href="club-demo.css?v=4">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script defer src="vendor/jsqr-1.4.0.js"></script>
   <script defer src="raportti-config.js"></script>
-  <script defer src="club-demo.js?v=3"></script>
+  <script defer src="club-demo.js?v=4"></script>
 </head>
 <body>
   <header class="top">
@@ -63,17 +63,18 @@
         <button id="cameraStop" class="outline full" hidden>Sulje kamera</button>
         <div id="reader" hidden><video id="scannerVideo" playsinline muted autoplay aria-label="QR-lukijan kamera"></video><div class="scan-target" aria-hidden="true"></div></div>
         <p id="scanStatus" class="message info" role="status" aria-live="polite">Avaa kamera ja näytä asiakkaan tuore QR-koodi.</p>
+        <div id="confirmPanel" class="confirm-panel" hidden>
+          <div class="confirm-head"><strong>Vahvista testiostos</strong><span id="staffSeconds" aria-live="off"></span></div>
+          <p>Asiakkaan koodi on tunnistettu. Leimaa ei ole vielä myönnetty.</p>
+          <button id="grant" class="pink full" disabled>Lisää 1 testileima →</button>
+          <details class="receipt-details"><summary>Testiostoksen tunniste</summary>
+            <label for="purchaseRef">Tunniste</label><div class="purchase-row"><input id="purchaseRef" autocomplete="off" spellcheck="false"><button class="outline" id="newPurchase">Uusi</button></div>
+          </details>
+        </div>
+        <p id="staffMessage" role="status" aria-live="polite" class="message" hidden></p>
         <label class="manual-label" for="scanInput">Tai liitä testikoodi käsin</label>
         <input id="scanInput" placeholder="SINGBOX-DEMO:…" autocapitalize="off" autocomplete="off" spellcheck="false">
         <button id="checkCode" class="outline full">Tarkista koodi</button>
-      </section>
-      <section class="panel" id="confirmPanel">
-        <h2>2. Vahvista testiostos</h2>
-        <label for="purchaseRef">Testiostoksen tunniste</label>
-        <div class="purchase-row"><input id="purchaseRef" autocomplete="off" spellcheck="false"><button class="outline" id="newPurchase">Uusi</button></div>
-        <p>Jokaisesta testiostoksesta voi antaa vain yhden testileiman.</p>
-        <button id="grant" class="pink full" disabled>Vahvista testiostos ja lisää leima</button>
-        <p id="staffMessage" role="status" aria-live="polite" class="message" hidden></p>
       </section>
       <section class="panel compact-panel"><h2>Kokeile huijaustilannetta</h2><p>Skannaa jo käytetty koodi uudestaan tai odota, että koodi vanhenee. Järjestelmän pitää hylätä leima.</p></section>
     </section>
@@ -82,4 +83,5 @@
   <footer>SiNG BOX NORAEBANG · CLUB TESTI</footer>
 </body>
 </html>
+
 

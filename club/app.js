@@ -4,7 +4,7 @@
  const pages=["home","pass","campaigns","news","account","staff"];
  const staffEntry=new URLSearchParams(location.search).get("view")==="staff";
  let page=staffEntry?"staff":"home",supa=null,session=null,role=null,registrationOpen=false,installEvent=null,posts=[],adminPosts=[],employees=[],generation=0,adminLoading=false;
- let pendingPass=false,testStamps=0,activeTestCode=null,testDeadline=0,testBusy=false,testPollBusy=false;
+ let pendingPass=false,testStamps=0,testLoaded=false,activeTestCode=null,testDeadline=0,testBusy=false,testPollBusy=false;
  const formatter=new Intl.DateTimeFormat("fi-FI",{timeZone:"Europe/Helsinki",day:"2-digit",month:"2-digit",year:"numeric"});
  const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
  function tell(text,kind="info"){const el=$("message");el.hidden=!text;el.textContent=text||"";el.className="feedback "+kind;}
@@ -69,7 +69,7 @@
    }catch(e){tell("Julkaisuja ei saatu ladattua. Tarkista verkkoyhteys.","error");}
  }
  async function updateSession(s){
-   const token=++generation;session=s;role=null;testStamps=0;clearTestCode();updateAccount();
+   const token=++generation;session=s;role=null;testStamps=0;testLoaded=false;clearTestCode();updateAccount();
    if(!s){if(page==="pass"){pendingPass=true;nav("account");}return;}
    try{
      const data=await rpc("status");if(token!==generation)return;
@@ -164,7 +164,8 @@
    testPollBusy=true;const g=generation;
    try{const data=await testRPC("status");if(g!==generation||!isTestUser()||page!=="pass")return;
      const previous=testStamps;testStamps=Number(data.stamps)||0;paintPass();
-     if(testStamps>previous&&activeTestCode)clearTestCode("Uusi testileima tallennettu!","success");
+     if(testLoaded&&testStamps>previous)clearTestCode("Uusi testileima tallennettu!","success");
+     testLoaded=true;
    }catch(e){if(g===generation&&page==="pass")qrTell(explain(e),"error");}
    finally{testPollBusy=false;}
  }
@@ -181,7 +182,7 @@
    try{
      const data=await testRPC("issue");if(g!==generation||page!=="pass"||!isTestUser())return;
      if(!data.ok||!data.token)throw new Error("Invalid code");
-     testStamps=Number(data.stamps)||0;paintPass();activeTestCode="SINGBOX-DEMO:"+data.token;
+     testStamps=Number(data.stamps)||0;testLoaded=true;paintPass();activeTestCode="SINGBOX-DEMO:"+data.token;
      testDeadline=performance.now()+Math.max(0,Date.parse(data.expires_at)-Date.parse(data.server_now)-1000);
      $("testCodeText").textContent=activeTestCode;qrTell("");
      try{drawTestQR(activeTestCode);$("qrCanvas").hidden=false;}catch{$("qrCanvas").hidden=true;qrTell("QR-kuva ei latautunut. Kopioi testikoodi käsin.");}
@@ -209,6 +210,8 @@
    $("issueTestCode").addEventListener("click",issueTest);
    $("copyTestCode").addEventListener("click",async()=>{if(!activeTestCode)return;try{await navigator.clipboard.writeText(activeTestCode);qrTell("Testikoodi kopioitu.","success");}catch{qrTell("Kopioi koodi QR-kuvan alta käsin.");}});
    setInterval(tickTest,250);setInterval(refreshTestStamps,2000);
+   document.addEventListener("visibilitychange",()=>{if(!document.hidden){tickTest();refreshTestStamps();}});
+   window.addEventListener("focus",()=>{tickTest();refreshTestStamps();});
    $("postForm").addEventListener("submit",savePost);$("clearPost").addEventListener("click",clearPost);
    await loadPublic();
    const {data,error}=await supa.auth.getSession();if(error){tell(explain(error),"error");return;}
@@ -216,3 +219,4 @@
  }
  init().catch(e=>tell(explain(e),"error"));
 })();
+
