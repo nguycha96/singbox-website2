@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#001b14">
+  <title>SiNG BOX Club – suljettu testi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="club-demo.css?v=1">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script defer src="raportti-config.js"></script>
+  <script defer src="club-demo.js?v=1"></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="club-demo.html" aria-label="SiNG BOX Club">
+      <span class="brand-main">SiNG BOX</span><span class="brand-sub">CLUB</span>
+    </a>
+    <button class="outline small" id="logout" hidden>Kirjaudu ulos</button>
+  </header>
+  <main>
+    <nav class="tabs" aria-label="Testinäkymä">
+      <a id="customerLink" href="club-demo.html?view=customer">Asiakkaan näkymä</a>
+      <a id="staffLink" href="club-demo.html?view=staff">Työntekijän näkymä</a>
+    </nav>
+    <p class="test-label">SULJETTU TESTI · EI OIKEITA ETUJA</p>
+    <section id="login" class="panel" hidden>
+      <h1>Tervetuloa<span>.</span></h1>
+      <p>Kirjaudu molemmilla laitteilla nykyisellä hallintapaneelin ylläpitäjätunnuksellasi.</p>
+      <form id="loginForm">
+        <label>Sähköposti<input id="email" type="email" autocomplete="username" required></label>
+        <label>Salasana<input id="password" type="password" autocomplete="current-password" required></label>
+        <button class="pink" type="submit" id="loginSubmit">Kirjaudu testiin →</button>
+      </form>
+    </section>
+    <p id="globalMessage" role="status" aria-live="polite" class="message" hidden></p>
+    <section id="customer" hidden>
+      <h1>Oma leimapassi<span>.</span></h1>
+      <div class="pass">
+        <div class="pass-head"><div><p>SiNG BOX CLUB</p><h2><span id="stampCount">0</span> / 8 leimaa</h2></div><div class="gift" aria-hidden="true">✦</div></div>
+        <div class="stamp-grid" id="stampGrid" aria-label="Leimat"></div>
+        <small>Testitavoite: 8 leimaa · ei lunastettavaa palkintoa</small>
+      </div>
+      <button id="issue" class="pink full">Näytä oma leimakoodi</button>
+      <section id="qrPanel" class="panel qr-panel" hidden>
+        <div class="qr-top"><h2>Näytä työntekijälle</h2><strong id="countdown" aria-live="off">30 s</strong></div>
+        <canvas id="qrCanvas" width="270" height="270" aria-label="Kertakäyttöinen QR-koodi"></canvas>
+        <p id="qrHint">Koodi vanhenee 30 sekunnissa. Työntekijä skannaa sen ja vahvistaa testiostoksen.</p>
+        <button id="copyCode" class="outline full">Kopioi testikoodi</button>
+        <output id="manualCode" class="code" aria-label="Testikoodi"></output>
+      </section>
+      <p id="customerMessage" class="message" role="status" aria-live="polite" hidden></p>
+      <section class="panel compact-panel"><h2>Seuraavaksi Clubiin</h2><p>Kampanjat, uutiset ja oikeat kanta-asiakasedut lisätään erikseen. Tässä kokeilussa testataan leimoja.</p></section>
+    </section>
+    <section id="staff" hidden>
+      <h1>Lisää testileima<span>.</span></h1>
+      <section class="panel">
+        <h2>1. Skannaa asiakkaan koodi</h2>
+        <button id="cameraStart" class="pink full">Avaa QR-lukija</button>
+        <button id="cameraStop" class="outline full" hidden>Sulje kamera</button>
+        <div id="reader" hidden></div>
+        <label class="manual-label" for="scanInput">Tai liitä testikoodi käsin</label>
+        <input id="scanInput" placeholder="SINGBOX-DEMO:…" autocapitalize="off" autocomplete="off" spellcheck="false">
+        <button id="checkCode" class="outline full">Tarkista koodi</button>
+      </section>
+      <section class="panel">
+        <h2>2. Vahvista testiostos</h2>
+        <label for="purchaseRef">Testiostoksen tunniste</label>
+        <div class="purchase-row"><input id="purchaseRef" autocomplete="off" spellcheck="false"><button class="outline" id="newPurchase">Uusi</button></div>
+        <p>Jokaisesta testiostoksesta voi antaa vain yhden testileiman.</p>
+        <button id="grant" class="pink full" disabled>Vahvista testiostos ja lisää leima</button>
+        <p id="staffMessage" role="status" aria-live="polite" class="message" hidden></p>
+      </section>
+      <section class="panel compact-panel"><h2>Kokeile huijaustilannetta</h2><p>Skannaa jo käytetty koodi uudestaan tai odota, että koodi vanhenee. Järjestelmän pitää hylätä leima.</p></section>
+    </section>
+    <noscript>Testi tarvitsee JavaScriptin.</noscript>
+  </main>
+  <footer>SiNG BOX NORAEBANG · CLUB TESTI</footer>
+</body>
+</html>
