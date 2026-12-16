@@ -1123,8 +1123,26 @@ html body #singboxCommonCallPanel .sc-global-btn {
     backdrop-filter: blur(4px);
 }
 
+/* Vahvistus kuuluu aina alennusikkunan eteen (myös yhteistilassa). */
+#staffConfirmModal {
+    z-index: 100001;
+}
+
+.staff-modal-cancel.staff-discount-remove {
+    color: #ffb2d6;
+    border-color: #ff2f92;
+}
+
+.staff-modal-actions {
+    flex-wrap: wrap;
+}
+
 .staff-modal {
+    box-sizing: border-box;
     width: min(520px, 100%);
+    max-height: calc(100vh - 48px);
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
     background: #042f26;
     border: 1px solid rgba(212, 168, 55, 0.75);
     border-radius: 22px;

@@ -10,6 +10,9 @@ const staffConfirmOk = document.getElementById("staffConfirmOk");
 const staffConfirmCancel = document.getElementById("staffConfirmCancel");
 
 function openStaffConfirm(message, confirmLabel = "OK") {
+    // Vain yksi vahvistus kerrallaan, myös avoimen alennusikkunan päällä.
+    if (!staffConfirmModal.hidden) return Promise.resolve(false);
+    const previousFocus = document.activeElement;
     return new Promise((resolve) => {
         staffConfirmMessage.textContent = message;
         staffConfirmOk.textContent = confirmLabel;
@@ -19,13 +22,15 @@ function openStaffConfirm(message, confirmLabel = "OK") {
 
         const close = (result) => {
             staffConfirmModal.hidden = true;
-            document.body.classList.remove("staff-modal-open");
+            if (!document.querySelector(".staff-modal-overlay:not([hidden]), .sc-discount-overlay")) {
+                document.body.classList.remove("staff-modal-open");
+            }
 
             staffConfirmOk.removeEventListener("click", onOk);
             staffConfirmCancel.removeEventListener("click", onCancel);
             staffConfirmModal.removeEventListener("click", onOverlay);
-            document.removeEventListener("keydown", onKeyDown);
-
+            document.removeEventListener("keydown", onKeyDown, true);
+            if (previousFocus?.isConnected && !previousFocus.disabled) previousFocus.focus();
             resolve(result);
         };
 
@@ -40,14 +45,22 @@ function openStaffConfirm(message, confirmLabel = "OK") {
 
         const onKeyDown = (event) => {
             if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopImmediatePropagation();
                 close(false);
+            } else if (event.key === "Tab") {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                (document.activeElement === staffConfirmOk ? staffConfirmCancel : staffConfirmOk).focus();
             }
         };
 
         staffConfirmOk.addEventListener("click", onOk);
         staffConfirmCancel.addEventListener("click", onCancel);
         staffConfirmModal.addEventListener("click", onOverlay);
-        document.addEventListener("keydown", onKeyDown);
+        // Capture: Escape kuuluu vain ylimmälle vahvistusikkunalle.
+        document.addEventListener("keydown", onKeyDown, true);
+        staffConfirmCancel.focus();
     });
 }
       window.openStaffConfirm = openStaffConfirm;
@@ -90,7 +103,7 @@ const css=`
 .sc-discount-modal button.sc-save{background:#ff008c;color:#fff;border-color:#ff008c;font-weight:700}
 .sc-discount-modal button:disabled{opacity:.5;cursor:default}
 .sc-discount-modal .sc-discount-existing{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0;padding:8px;border:1px solid #536852;border-radius:8px}
-.sc-discount-modal .sc-discount-existing button{border-color:#ff2f92;color:#ffb2d6}
+.sc-discount-modal .sc-discount-existing button,.sc-discount-modal button.sc-remove{border-color:#ff2f92;color:#ffb2d6}
 
 /* Näkyy sekä Huoneet- että Yhteistila-näkymässä. */
 #singboxCommonCallPanel[hidden]{display:none!important}
@@ -302,10 +315,17 @@ async function openCommonItemDiscount(item,existing,refresh){
   actions.append(closeButton,save);
   form.append(countLabel,percentLabel,reasonLabel,preview,current,status,actions);
   modal.append(heading,info,form);overlay.append(modal);document.body.append(overlay);
+  document.body.classList.add("staff-modal-open");
+  const previousFocus=document.activeElement;
   let busy=false;
   const removeButtons=[];
-  function lock(value){busy=value;save.disabled=value||available===0;closeButton.disabled=value;removeButtons.forEach(x=>x.disabled=value)}
-  function close(){if(busy)return;document.removeEventListener('keydown',onKeydown);overlay.remove()}
+  function lock(value){busy=value;save.disabled=value||available===0;closeButton.disabled=value;removeButtons.forEach(x=>x.disabled=value);count.disabled=percent.disabled=reason.disabled=value}
+  function close(){
+    if(busy)return;
+    document.removeEventListener('keydown',onKeydown);overlay.remove();
+    if(!document.querySelector(".staff-modal-overlay:not([hidden]), .sc-discount-overlay"))document.body.classList.remove("staff-modal-open");
+    if(previousFocus?.isConnected&&!previousFocus.disabled)previousFocus.focus();
+  }
   function onKeydown(e){if(e.key==='Escape')close()}
   document.addEventListener('keydown',onKeydown);
   closeButton.addEventListener('click',close);
@@ -328,13 +348,14 @@ async function openCommonItemDiscount(item,existing,refresh){
     current.append(el('strong','','Voimassa olevat alennukset'));
     for(const d of existing){
       const line=el('div','sc-discount-existing');
-      line.append(el('span','',`${d.quantity} kpl · −${d.discount_percent} % · ${d.reason} (−${money(d.discount_amount)})`));
+      line.append(el('span','',`${d.quantity} kpl · −${staffPercent(d.discount_percent)} % · ${d.reason}`));
       const remove=el('button','','Poista alennus');remove.type='button';removeButtons.push(remove);
       remove.addEventListener('click',async()=>{
         if(busy)return;
-        const confirmed=await openStaffConfirm(`Poistetaanko ${d.discount_percent} % alennus (${d.quantity} kpl)?`,'Vahvista poisto');
-        if(!confirmed||busy)return;
-        lock(true);status.textContent='Poistetaan alennusta...';
+        lock(true);
+        const confirmed=await openStaffConfirm(`Poistetaanko ${staffPercent(d.discount_percent)} % alennus (${d.quantity} kpl)?`,'Vahvista poisto');
+        if(!confirmed){lock(false);remove.focus();return}
+        status.textContent='Poistetaan alennusta...';
         try{
           await rpc('staff_remove_item_discount',{p_device_uuid:uuid,p_discount_id:Number(d.discount_id)});
           lock(false);close();msg('Tuotealennus poistettu.');await refresh();
@@ -392,12 +413,22 @@ async function openCommonOrderDiscount(order,refresh){
   const actions=el('div','sc-modal-actions');
   const closeButton=el('button','','Sulje');closeButton.type='button';
   const save=el('button','sc-save','Tallenna alennus');save.type='submit';
+  const remove=el('button','sc-remove','Poista alennus');remove.type='button';
+  const hasDiscount=Number(order.discount_percent||0)>0;
+  if(hasDiscount)actions.append(remove);
   actions.append(closeButton,save);
   form.append(percentLabel,reasonLabel,preview,status,actions);
   modal.append(heading,info,form);overlay.append(modal);document.body.append(overlay);
+  document.body.classList.add("staff-modal-open");
+  const previousFocus=document.activeElement;
   let busy=false;
-  function lock(value){busy=value;save.disabled=value;closeButton.disabled=value}
-  function close(){if(busy)return;document.removeEventListener('keydown',onKeydown);overlay.remove()}
+  function lock(value){busy=value;save.disabled=closeButton.disabled=remove.disabled=value;percent.disabled=reason.disabled=value}
+  function close(){
+    if(busy)return;
+    document.removeEventListener('keydown',onKeydown);overlay.remove();
+    if(!document.querySelector(".staff-modal-overlay:not([hidden]), .sc-discount-overlay"))document.body.classList.remove("staff-modal-open");
+    if(previousFocus?.isConnected&&!previousFocus.disabled)previousFocus.focus();
+  }
   function onKeydown(e){if(e.key==='Escape')close()}
   document.addEventListener('keydown',onKeydown);
   closeButton.addEventListener('click',close);
@@ -413,15 +444,7 @@ async function openCommonOrderDiscount(order,refresh){
     preview.textContent=`${money(original)} → maksettava ${money(finalCents/100)}`;
   }
   percent.addEventListener('input',renderPreview);renderPreview();
-  form.addEventListener('submit',async e=>{
-    e.preventDefault();if(busy)return;
-    const p=Number(percent.value),r=reason.value.trim();
-    if(percent.value.trim()===''||!validPercent(p)){
-      status.textContent='Tarkista alennusprosentti (0–100 %).';return;
-    }
-    if(p>0&&(r.length<3||r.length>500)){
-      status.textContent='Kirjoita alennuksen syy (3–500 merkkiä).';return;
-    }
+  async function saveDiscount(p,r){
     lock(true);status.textContent='Tarkistetaan tilauksen tiedot...';
     try{
       const [all,details]=await Promise.all([
@@ -442,12 +465,32 @@ async function openCommonOrderDiscount(order,refresh){
         p_device_uuid:uuid,p_order_id:orderId,
         p_discount_percent:p,p_reason:p===0?null:r
       });
-      lock(false);close();msg('Koko tilauksen alennus tallennettu.');await refresh();
+      lock(false);close();msg(p===0?'Koko tilauksen alennus poistettu.':'Koko tilauksen alennus tallennettu.');await refresh();
     }catch(err){
       console.error('Koko tilauksen alennuksen tallennus epäonnistui:',err);
       status.textContent='Tallennus epäonnistui: '+err.message;
       lock(false);
     }
+  }
+  async function confirmRemoval(){
+    if(busy)return;
+    lock(true);
+    const confirmed=await openStaffConfirm(`Poistetaanko koko tilauksen −${staffPercent(order.discount_percent)} % alennus?`,'Vahvista poisto');
+    if(!confirmed){lock(false);remove.focus();return}
+    await saveDiscount(0,null);
+  }
+  remove.addEventListener('click',confirmRemoval);
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();if(busy)return;
+    const p=Number(percent.value),r=reason.value.trim();
+    if(percent.value.trim()===''||!validPercent(p)){
+      status.textContent='Tarkista alennusprosentti (0–100 %).';return;
+    }
+    if(p>0&&(r.length<3||r.length>500)){
+      status.textContent='Kirjoita alennuksen syy (3–500 merkkiä).';return;
+    }
+    if(p===0&&hasDiscount)await confirmRemoval();
+    else await saveDiscount(p,r);
   });
   percent.focus();
 }
@@ -483,8 +526,7 @@ function showOrders(list,previews,discounts){
       if(del>0&&safe&&preview.fully_processed===true&&Number(preview.discount_percent||0)===0){
         const itemDiscounts=discounts.filter(d=>Number(d.order_item_id)===Number(i.id));
         const discountUnits=itemDiscounts.reduce((sum,d)=>sum+Number(d.quantity||0),0);
-        const discountEuro=itemDiscounts.reduce((sum,d)=>sum+Number(d.discount_amount||0),0);
-        const note=el('div','sc-discount-note',discountUnits>0?`${discountUnits} kpl alennettu · −${money(discountEuro)}`:'Ei tuotealennusta');
+        const note=el('div','sc-discount-note',discountUnits>0?staffDiscountSummary(itemDiscounts):'Ei tuotealennusta');
         info.append(note);
         actions.append(btn('TUOTEALENNUS',()=>openCommonItemDiscount(i,itemDiscounts,()=>load(true))));
         actions.lastChild.classList.add('sc-discount');
@@ -497,7 +539,10 @@ function showOrders(list,previews,discounts){
       foot.append(el('strong','sc-main',(complete?'Maksettavaa ':'Toimitettuja tuotteita ')+money(value)));
       const original=Number(preview.original_amount);
       if(discountPresent||Number(preview.discount_percent||0)>0){
-        foot.append(el('span','sc-discount-note',`Alkuperäinen ${money(original)} · alennus −${money(original-value)}`));
+        const description=Number(preview.discount_percent||0)>0
+          ? `alennus −${staffPercent(preview.discount_percent)} %`
+          : 'tuotealennukset huomioitu';
+        foot.append(el('span','sc-discount-note',`Alkuperäinen ${money(original)} · ${description}`));
       }
     }else{
       foot.append(el('strong','sc-main','Maksusummaa ei voitu tarkistaa'));
@@ -509,7 +554,7 @@ function showOrders(list,previews,discounts){
        Number(preview.original_amount)>0&&!discountPresent&&o.payment_status==='unpaid'){
       const hasWholeDiscount=Number(preview.discount_percent||0)>0;
       const orderDiscountButton=btn(
-        hasWholeDiscount?'MUOKKAA KOKO TILAUKSEN ALENNUSTA':'KOKO TILAUKSEN ALENNUS',
+        hasWholeDiscount?`KOKO TILAUKSEN ALENNUS · −${staffPercent(preview.discount_percent)} % · MUOKKAA`:'KOKO TILAUKSEN ALENNUS',
         ()=>openCommonOrderDiscount(preview,()=>load(true))
       );
       orderDiscountButton.classList.add('sc-discount');

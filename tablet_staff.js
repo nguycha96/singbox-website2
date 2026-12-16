@@ -711,6 +711,28 @@ function staffEuro(value) {
     }) + " €";
 }
 
+// Yhtenäinen prosenttinäyttö huoneissa ja yhteistilassa.
+function staffPercent(value) {
+    return Number(value).toLocaleString("fi-FI", { maximumFractionDigits: 2 });
+}
+
+function staffDiscountSummary(discounts) {
+    const groups = new Map();
+    for (const discount of discounts) {
+        const percent = Number(discount.discount_percent);
+        const quantity = Number(discount.quantity);
+        if (!Number.isFinite(percent) || percent <= 0 ||
+            !Number.isInteger(quantity) || quantity <= 0) continue;
+        groups.set(percent, (groups.get(percent) || 0) + quantity);
+    }
+    const parts = Array.from(groups, ([percent, quantity]) =>
+        groups.size === 1
+            ? `${quantity} kpl alennettu · −${staffPercent(percent)} %`
+            : `${quantity} kpl −${staffPercent(percent)} %`
+    );
+    return parts.join(" · ");
+}
+
 async function showStaffOrderDiscountDialog(order) {
     const deviceUuid = localStorage.getItem(STAFF_DEVICE_STORAGE_KEY);
     if (!deviceUuid) {
@@ -774,12 +796,13 @@ async function showStaffOrderDiscountDialog(order) {
 
     function updatePreview() {
         const percent = Number(percentInput.value);
-        if (!Number.isFinite(percent) || percent < 0 || percent > 100 ||
-            Math.round(percent * 100) !== percent * 100) {
+        if (percentInput.value.trim() === "" || !Number.isFinite(percent) ||
+            percent < 0 || percent > 100 ||
+            Math.abs(percent * 100 - Math.round(percent * 100)) > 0.000001) {
             preview.textContent = "Anna alennus välillä 0–100 % (enintään 2 desimaalia).";
             return;
         }
-        const cents = Math.round(original * (100 - percent));
+        const cents = Math.round(Math.round(original * 100) * (100 - percent) / 100);
         preview.textContent = `Alkuperäinen ${staffEuro(original)} → maksettava ${staffEuro(cents / 100)}`;
     }
     percentInput.addEventListener("input", updatePreview);
@@ -789,13 +812,17 @@ async function showStaffOrderDiscountDialog(order) {
     actions.className = "staff-modal-actions";
     const cancel = document.createElement("button");
     cancel.type = "button";
-    cancel.textContent = "PERUUTA";
+    cancel.textContent = "SULJE";
     const save = document.createElement("button");
     save.type = "submit";
     save.className = "staff-modal-confirm";
     save.textContent = "TALLENNA ALENNUS";
-    // Käyttöoikeus on avattu; tietokanta tarkistaa henkilökuntalaitteen.
-    save.disabled = false;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "staff-modal-cancel staff-discount-remove";
+    remove.textContent = "POISTA ALENNUS";
+    const hasDiscount = Number(order.discount_percent || 0) > 0;
+    if (hasDiscount) actions.appendChild(remove);
     actions.append(cancel, save);
     form.append(percentLabel, reasonLabel, preview, message, actions);
     modal.append(eyebrow, heading, form);
@@ -805,6 +832,11 @@ async function showStaffOrderDiscountDialog(order) {
 
     const previousFocus = document.activeElement;
     let busy = false;
+    function setBusy(value) {
+        busy = value;
+        save.disabled = cancel.disabled = remove.disabled = value;
+        percentInput.disabled = reasonInput.disabled = value;
+    }
     const onKeyDown = (event) => {
         if (event.key === "Escape" && !busy) close();
     };
@@ -818,27 +850,8 @@ async function showStaffOrderDiscountDialog(order) {
     document.addEventListener("keydown", onKeyDown);
     cancel.addEventListener("click", close);
 
-    form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        if (busy) return;
-        const percent = Number(percentInput.value);
-        const reason = reasonInput.value.trim();
-        if (!Number.isFinite(percent) || percent < 0 || percent > 100 ||
-            Math.abs(percent * 100 - Math.round(percent * 100)) > 0.000001) {
-            message.textContent = "Tarkista alennusprosentti.";
-            return;
-        }
-        if (percent > 0 && (reason.length < 3 || reason.length > 500)) {
-            message.textContent = "Kirjoita alennuksen syy (3–500 merkkiä).";
-            return;
-        }
-        // Tallennus tehdään suoraan TALLENNA ALENNUS -painikkeesta.
-        // Erillinen vahvistusikkuna jäi alennusikkunan taakse ja vaati
-        // virheellisesti PERUUTA-painikkeen painamisen ennen vahvistusta.
-        // Varsinainen tallennus tarkistaa vielä tilauksen ajantasaisuuden.
-        busy = true;
-        save.disabled = true;
-        cancel.disabled = true;
+    async function saveDiscount(percent, reason) {
+        setBusy(true);
         message.textContent = "Tarkistetaan tilauksen tiedot...";
         try {
             const [latestPreviewResponse, latestDiscountsResponse] = await Promise.all([
@@ -856,7 +869,8 @@ async function showStaffOrderDiscountDialog(order) {
             if (!latestOrder || latestOrder.fully_processed !== true ||
                 latestDiscountsResponse.data.some(d => Number(d.order_id) === Number(order.order_id)) ||
                 Math.round(Number(latestOrder.original_amount) * 100) !== Math.round(original * 100) ||
-                Number(latestOrder.discount_percent || 0) !== Number(order.discount_percent || 0)) {
+                Number(latestOrder.discount_percent || 0) !== Number(order.discount_percent || 0) ||
+                String(latestOrder.discount_reason || "") !== String(order.discount_reason || "")) {
                 throw new Error('Tilauksen tila on muuttunut');
             }
             message.textContent = "Tallennetaan...";
@@ -867,16 +881,52 @@ async function showStaffOrderDiscountDialog(order) {
                 p_reason: percent === 0 ? null : reason
             });
             if (error) throw error;
-            message.textContent = "Alennus tallennettu.";
-            busy = false;
+            message.textContent = percent === 0 ? "Alennus poistettu." : "Alennus tallennettu.";
+            setBusy(false);
             close();
             await loadRooms(true);
         } catch (error) {
             console.error("Alennuksen tallennus epäonnistui:", error);
             message.textContent = "Alennusta ei voitu tallentaa. Tarkista tilauksen tila.";
-            busy = false;
-            save.disabled = false;
-            cancel.disabled = false;
+            setBusy(false);
+        }
+    }
+
+    async function confirmRemoval() {
+        if (busy) return;
+        setBusy(true);
+        const confirmed = await window.openStaffConfirm(
+            `Poistetaanko koko tilauksen −${staffPercent(order.discount_percent)} % alennus?`,
+            "Vahvista poisto"
+        );
+        if (!confirmed) {
+            setBusy(false);
+            remove.focus();
+            return;
+        }
+        await saveDiscount(0, null);
+    }
+
+    remove.addEventListener("click", confirmRemoval);
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (busy) return;
+        const percent = Number(percentInput.value);
+        const reason = reasonInput.value.trim();
+        if (percentInput.value.trim() === "" || !Number.isFinite(percent) ||
+            percent < 0 || percent > 100 ||
+            Math.abs(percent * 100 - Math.round(percent * 100)) > 0.000001) {
+            message.textContent = "Tarkista alennusprosentti.";
+            return;
+        }
+        if (percent > 0 && (reason.length < 3 || reason.length > 500)) {
+            message.textContent = "Kirjoita alennuksen syy (3–500 merkkiä).";
+            return;
+        }
+        if (percent === 0 && hasDiscount) {
+            await confirmRemoval();
+        } else {
+            await saveDiscount(percent, reason);
         }
     });
     percentInput.focus();
@@ -931,7 +981,7 @@ async function showStaffItemDiscountPreview(item, currentDiscounts = []) {
     percentLabel.textContent = "Alennus (%)";
     const percentInput = document.createElement("input");
     percentInput.type = "number";
-    percentInput.min = "1";
+    percentInput.min = "0.01";
     percentInput.max = "100";
     percentInput.step = "0.01";
     percentInput.value = "50";
@@ -1013,7 +1063,7 @@ async function showStaffItemDiscountPreview(item, currentDiscounts = []) {
             const row = document.createElement("div");
             row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;";
             const label = document.createElement("span");
-            label.textContent = `${discount.quantity} kpl · −${discount.discount_percent} % · ${discount.reason} (−${staffEuro(discount.discount_amount)})`;
+            label.textContent = `${discount.quantity} kpl · −${staffPercent(discount.discount_percent)} % · ${discount.reason}`;
             const remove = document.createElement("button");
             remove.type = "button";
             remove.textContent = "POISTA ALENNUS";
@@ -1021,13 +1071,18 @@ async function showStaffItemDiscountPreview(item, currentDiscounts = []) {
             remove.style.cssText = "width:auto;padding:8px 12px;font-size:0.8rem;";
             remove.addEventListener("click", async () => {
                 if (busy) return;
-                const confirmed = await window.openStaffConfirm(
-                    `Poistetaanko ${discount.discount_percent} % tuotealennus (${discount.quantity} kpl)?`,
-                    "Vahvista alennuksen poisto"
-                );
-                if (!confirmed || busy) return;
                 busy = true;
                 setBusy(true);
+                const confirmed = await window.openStaffConfirm(
+                    `Poistetaanko ${staffPercent(discount.discount_percent)} % tuotealennus (${discount.quantity} kpl)?`,
+                    "Vahvista poisto"
+                );
+                if (!confirmed) {
+                    busy = false;
+                    setBusy(false);
+                    remove.focus();
+                    return;
+                }
                 message.textContent = "Poistetaan alennusta...";
                 try {
                     const { error } = await staffSupabaseClient.rpc(
@@ -1062,6 +1117,7 @@ async function showStaffItemDiscountPreview(item, currentDiscounts = []) {
         closeButton.disabled = value;
         saveButton.disabled = value || remaining === 0;
         for (const button of removeButtons) button.disabled = value;
+        quantityInput.disabled = percentInput.disabled = reasonInput.disabled = value;
     }
     function close() {
         if (busy) return;
@@ -2657,7 +2713,7 @@ function renderGroupedRows(
             row.appendChild(actions);
         }
 
-        if (quantityField === "delivered" && previewsComplete) {
+        if (quantityField === "delivered" && previewsComplete && staffItemDiscountDetailsLoaded) {
             // Keep a separate control per underlying order item ID.
             // Grouped rows can combine items from different orders.
             for (const entry of item.orderItems) {
@@ -2669,7 +2725,7 @@ function renderGroupedRows(
                 const sourcePreview = groupPreviews.find(
                     p => Number(p.order_id) === Number(sourceItem.orderId)
                 );
-                if (Number(sourcePreview?.discount_percent || 0) > 0) continue;
+                if (sourcePreview?.fully_processed !== true || Number(sourcePreview.discount_percent || 0) > 0) continue;
                 const discounts = staffItemDiscountDetails.filter(
                     d => Number(d.order_item_id) === Number(entry.orderItemId)
                 );
@@ -2681,11 +2737,8 @@ function renderGroupedRows(
                     "display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 8px 12px;flex-wrap:wrap;";
                 const note = document.createElement("span");
                 note.style.fontSize = "0.85rem";
-                const discountAmount = discounts.reduce(
-                    (sum, d) => sum + Number(d.discount_amount || 0), 0
-                );
                 note.textContent = discountedQty > 0
-                    ? `${discountedQty} kpl alennettu · −${staffEuro(discountAmount)}`
+                    ? staffDiscountSummary(discounts)
                     : `${sourceItem.deliveredQuantity} kpl · ei alennusta`;
                 const button = document.createElement("button");
                 button.type = "button";
@@ -2798,7 +2851,7 @@ if (cancelledItems.length > 0) {
                     discountButton.className = 'mark-order-delivered';
                     discountButton.style.marginTop = '8px';
                     discountButton.textContent = discount > 0
-                        ? `KOKO TILAUKSEN ALENNUS · ${discount} % · MUOKKAA`
+                        ? `KOKO TILAUKSEN ALENNUS · −${staffPercent(discount)} % · MUOKKAA`
                         : 'KOKO TILAUKSEN ALENNUS';
                     discountButton.addEventListener('click', () =>
                         showStaffOrderDiscountDialog(orderPreview)
