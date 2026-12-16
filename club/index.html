@@ -7,15 +7,15 @@
 <title>SiNG BOX Club</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1">
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script><script defer src="../raportti-config.js"></script><script defer src="app.js?v=1"></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script><script defer src="../raportti-config.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="app.js?v=2"></script>
 </head>
 <body>
-<header class="header"><a class="brand" href="./" aria-label="SiNG BOX Club"><span>SiNG BOX</span><small>CLUB</small></a><button type="button" class="quiet" id="install" hidden>Asenna sovellus</button></header>
+<header class="header"><a class="brand" id="brandLink" href="./" aria-label="SiNG BOX Club"><span>SiNG BOX</span><small id="brandSubtitle">CLUB</small></a><button type="button" class="quiet" id="staffAccount" data-nav="account" hidden>Oma tunnus</button><button type="button" class="quiet" id="install" hidden>Asenna sovellus</button></header>
 <main>
  <div class="notice" role="note">Ennakkoversio · Ei vielä oikeita kanta-asiakasetuja</div>
  <p class="feedback" id="message" role="status" aria-live="polite" hidden></p>
- <section id="home" class="page">
+ <section id="home" class="page" hidden>
   <h1>Tervetuloa <em>Clubiin.</em></h1>
   <div class="pass" id="homePass"><div class="pass-title"><small>SiNG BOX CLUB</small><span class="star">✦</span></div><h2>Oma leimapassi</h2><p id="homeCount">Liity Clubiin ja kerää leimoja.</p><div id="homeStamps" class="stamps"></div><button data-nav="pass" class="pink wide">Avaa leimapassi →</button></div>
   <div class="section-title"><h2>Kampanjat</h2><button class="text-btn" data-nav="campaigns">Kaikki edut →</button></div><div class="posts" id="homeCampaigns"></div>
@@ -23,8 +23,13 @@
  </section>
  <section id="pass" class="page" hidden>
   <h1>Leimapassi<em>.</em></h1>
-  <div class="pass"><div class="pass-title"><small>OMA LEIMAPASSI</small><span class="star">✦</span></div><h2 id="passCount">0 / 8 leimaa</h2><div id="passStamps" class="stamps"></div><p>Leimatavoite on esimerkki. Oikeiden leimojen ja palkintojen käyttöönotto tehdään erikseen.</p></div>
-  <a class="pink wide" href="../club-demo.html?view=customer">Kokeile QR-leimapassia →</a><p class="muted">Testi tarvitsee nykyisen ylläpitäjätunnuksen eikä kerrytä oikeita etuja.</p>
+  <div class="panel" id="passGate" hidden><h2>Club-jäsenyys tarvitaan</h2><p>Liity Clubiin, kun asiakasrekisteröityminen avataan.</p><button class="pink wide" data-nav="account">Omat tiedot →</button></div>
+  <div id="passPanel" hidden>
+   <div class="pass"><div class="pass-title"><small id="passLabel">OMA LEIMAPASSI</small><span class="star">✦</span></div><h2 id="passCount">0 / 8 leimaa</h2><div id="passStamps" class="stamps"></div><p id="passNote">Leimatavoite on esimerkki. Oikeiden leimojen ja palkintojen käyttöönotto tehdään erikseen.</p></div>
+   <div id="testActions" hidden><button class="pink wide" id="issueTestCode">Näytä oma testileimakoodi</button><p class="muted">Koodin voi lukea työntekijän erillisellä testisivulla. Testileimoilla ei ole rahallista arvoa.</p></div>
+   <p class="feedback" id="qrMessage" role="status" aria-live="polite" hidden></p>
+   <div class="panel qr-panel" id="qrPanel" hidden><div class="section-title"><h2>Näytä koodi työntekijälle</h2><strong id="qrCountdown">30 s</strong></div><canvas id="qrCanvas" width="270" height="270" aria-label="Kertakäyttöinen QR-koodi"></canvas><p class="muted">Koodi vanhenee 30 sekunnissa.</p><button class="outline wide" id="copyTestCode">Kopioi testikoodi</button><output id="testCodeText" class="code"></output></div>
+  </div>
  </section>
  <section id="campaigns" class="page" hidden><h1>Kampanjat<em>.</em></h1><div id="allCampaigns" class="posts"></div></section>
  <section id="news" class="page" hidden><h1>Uutiset<em>.</em></h1><div id="allNews" class="posts"></div></section>
@@ -40,8 +45,8 @@
    </form>
   </div>
   <div id="accountPanel" class="panel" hidden><h2>Oma tunnus</h2><p id="accountEmail"></p><p id="accountStatus"></p><button class="pink wide" id="joinBtn" hidden>Liity Clubin jäseneksi</button><button class="outline wide" id="logoutBtn">Kirjaudu ulos</button></div>
-  <div class="panel"><h2>Sovellus aloitusnäyttöön</h2><p>Android: avaa selaimen valikko ja valitse Asenna sovellus. iPhone: avaa Safarin jakovalikko ja valitse Lisää Koti-valikkoon.</p></div>
-  <button class="outline wide" id="staffLink" data-nav="staff">Työntekijän ja ylläpidon näkymä →</button>
+  <div class="panel" id="installInfo"><h2>Sovellus aloitusnäyttöön</h2><p>Android: avaa selaimen valikko ja valitse Asenna sovellus. iPhone: avaa Safarin jakovalikko ja valitse Lisää Koti-valikkoon.</p></div>
+  <button class="outline wide" id="staffBack" data-nav="staff" hidden>Takaisin ylläpitoon →</button>
  </section>
  <section id="staff" class="page" hidden>
   <h1>Clubin ylläpito<em>.</em></h1>
@@ -64,7 +69,7 @@
   </div>
  </section>
 </main>
-<nav class="bottom" aria-label="Clubin päävalikko">
+<nav class="bottom" id="customerNav" aria-label="Clubin päävalikko" hidden>
  <button data-nav="home"><span aria-hidden="true">⌂</span>Etusivu</button><button data-nav="pass"><span aria-hidden="true">✦</span>Leimapassi</button><button data-nav="campaigns"><span aria-hidden="true">◇</span>Edut</button><button data-nav="news"><span aria-hidden="true">▤</span>Uutiset</button><button data-nav="account"><span aria-hidden="true">○</span>Omat tiedot</button>
 </nav>
 <noscript>SiNG BOX Club tarvitsee JavaScriptin.</noscript>

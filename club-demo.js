@@ -193,11 +193,12 @@
     }catch(error){if(generation===revision){tell("globalMessage",errorText(error),"error");$("logout").hidden=false;}}
   }
   async function init(){
-    $(staffMode?"staffLink":"customerLink").setAttribute("aria-current","page");
+    $("demoRole").textContent=staffMode?"TYÖNTEKIJÄN QR-LUKIJAN TESTI":"ASIAKKAAN LEIMAPASSIN TESTI";
+    $("demoBrand").href=staffMode?"club/?view=staff":"club/";
     if(!window.supabase?.createClient || !window.SINGBOX_REPORT_CONFIG){tell("globalMessage","Testin yhteys ei latautunut. Päivitä sivu.","error");return;}
     const config=window.SINGBOX_REPORT_CONFIG;
     // Dedicated local session; existing admin/staff site storage is untouched.
-    supa=window.supabase.createClient(config.supabaseUrl,config.publishableKey,{auth:{storageKey:"singbox-club-demo-v1",persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+    supa=window.supabase.createClient(config.supabaseUrl,config.publishableKey,{auth:{storageKey:staffMode?"singbox-club-staff-v2":"singbox-club-customer-v2",persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
     $("loginForm").addEventListener("submit",async e=>{
       e.preventDefault();$("loginSubmit").disabled=true;tell("globalMessage","");
       try{

@@ -4,28 +4,48 @@
  const pages=["home","pass","campaigns","news","account","staff"];
  const staffEntry=new URLSearchParams(location.search).get("view")==="staff";
  let page=staffEntry?"staff":"home",supa=null,session=null,role=null,registrationOpen=false,installEvent=null,posts=[],adminPosts=[],employees=[],generation=0,adminLoading=false;
+ let pendingPass=false,testStamps=0,activeTestCode=null,testDeadline=0,testBusy=false,testPollBusy=false;
  const formatter=new Intl.DateTimeFormat("fi-FI",{timeZone:"Europe/Helsinki",day:"2-digit",month:"2-digit",year:"numeric"});
  const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
  function tell(text,kind="info"){const el=$("message");el.hidden=!text;el.textContent=text||"";el.className="feedback "+kind;}
  function explain(e){if(e?.code==="42501")return "Tähän toimintoon ei ole käyttöoikeutta tai jäsenrekisteröinti on suljettu.";if(e?.message?.includes("Invalid login credentials"))return "Tarkista sähköpostiosoite ja salasana.";if(e?.message?.includes("Email not confirmed"))return "Vahvista sähköpostiosoitteesi ensin.";return "Toiminto ei onnistunut. Tarkista tiedot ja verkkoyhteys.";}
  async function rpc(action,payload={}){const {data,error}=await supa.rpc("singbox_club_action",{p_action:action,p_payload:payload});if(error)throw error;return data;}
- function nav(name){if(!pages.includes(name))return;page=name;for(const p of pages)$(p).hidden=p!==page;for(const b of document.querySelectorAll(".bottom [data-nav]")){const selected=b.dataset.nav===page||(page==="staff"&&b.dataset.nav==="account");b.classList.toggle("active",selected);if(selected)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}window.scrollTo(0,0);if(page==="staff"&&role?.admin)loadAdmin();}
+ function nav(name){
+   if(!pages.includes(name)||(!staffEntry&&name==="staff")||(staffEntry&&!["staff","account"].includes(name)))return;
+   if(name==="pass"&&(!session||!role)){pendingPass=true;name="account";tell("Kirjaudu sisään nähdäksesi oman leimapassisi.");}
+   if(page==="pass"&&name!=="pass")clearTestCode();
+   page=name;for(const p of pages)$(p).hidden=p!==page;
+   for(const b of document.querySelectorAll(".bottom [data-nav]")){const selected=b.dataset.nav===page;b.classList.toggle("active",selected);if(selected)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}
+   window.scrollTo(0,0);
+   if(page==="staff"&&staffEntry&&role?.admin)loadAdmin();
+   if(page==="pass"&&isTestUser())refreshTestStamps();
+ }
  function stamps(n){for(const id of ["homeStamps","passStamps"]){const el=$(id);el.replaceChildren();for(let i=0;i<8;i++){const stamp=make("span","stamp"+(i<n?" filled":""),i<n?"✓":i===7?"✦":"✧");stamp.setAttribute("aria-label",i<n?"Leima "+(i+1):"Tyhjä leima "+(i+1));el.append(stamp);}}}
+ function isTestUser(){return !staffEntry&&!!session&&!!role?.admin&&!role?.member;}
+ function paintPass(){
+   const member=!staffEntry&&!!session&&!!role?.member,test=isTestUser();
+   const n=member?Number(role.stamps)||0:test?testStamps:0;
+   $("homeCount").textContent=member?n+" / 8 leimaa":test?n+" / 8 testileimaa":"Liity Clubiin ja kerää leimoja.";
+   $("passCount").textContent=n+" / 8 "+(test?"testileimaa":"leimaa");stamps(n);
+   $("passPanel").hidden=!(member||test);
+   $("passGate").hidden=!session||!role||member||test;
+   $("testActions").hidden=!test;
+   $("passLabel").textContent=test?"SULJETTU TESTILEIMAPASSI":"OMA LEIMAPASSI";
+   $("passNote").textContent=test?"Vain testileimoja, ei oikeita kanta-asiakasetuja.":"Leimatavoite on esimerkki. Oikeat leimat otetaan käyttöön erikseen.";
+ }
  function updateAccount(){
-   const member=!!role?.member,n=member?Number(role.stamps)||0:0;
-   $("homeCount").textContent=member?n+" / 8 leimaa":"Liity Clubiin ja kerää leimoja.";
-   $("passCount").textContent=n+" / 8 leimaa";stamps(n);
-   $("registrationInfo").textContent=registrationOpen?"Rekisteröidy sähköpostilla ja vahvista osoitteesi.":"Asiakasrekisteröityminen avataan myöhemmin. Jo olemassa olevilla tunnuksilla voi kirjautua.";
-   $("registerBtn").hidden=!registrationOpen;$("guestPanel").hidden=!!session;$("accountPanel").hidden=!session;
+   const member=!!role?.member;paintPass();
+   $("registrationInfo").textContent=staffEntry?"Kirjaudu nykyisellä työntekijä- tai ylläpitäjätunnuksellasi.":registrationOpen?"Rekisteröidy sähköpostilla ja vahvista osoitteesi.":"Asiakasrekisteröityminen avataan myöhemmin. Jo olemassa olevilla tunnuksilla voi kirjautua.";
+   $("registerBtn").hidden=staffEntry||!registrationOpen;$("guestPanel").hidden=!!session;$("accountPanel").hidden=!session;
    $("accountEmail").textContent=session?.user?.email||"";
-   $("accountStatus").textContent=member?"Clubin jäsen":role?.admin?"Ylläpitäjä":role?.employee?"Työntekijä":"Ei vielä Club-jäsenyyttä";
-   $("joinBtn").hidden=!session||!registrationOpen||member;
-   $("staffGuest").hidden=!!session;
-   $("staffDenied").hidden=!session||!!role?.can_issue||!!role?.admin;
-   $("staffPanel").hidden=!session||(!role?.can_issue&&!role?.admin);
-   $("adminPanel").hidden=!session||!role?.admin;
-   $("demoStaff").hidden=!role?.admin;
-   if(!role?.admin){$("adminPosts").replaceChildren();$("employees").replaceChildren();adminPosts=[];employees=[];}
+   $("accountStatus").textContent=staffEntry?(role?.admin?"Ylläpitäjä":role?.employee?"Työntekijä":"Ei Clubin käyttöoikeutta"):(member?"Clubin jäsen":isTestUser()?"Testitunnus":"Ei vielä Club-jäsenyyttä");
+   $("joinBtn").hidden=staffEntry||!session||!registrationOpen||member;
+   $("staffGuest").hidden=!staffEntry||!!session;
+   $("staffDenied").hidden=!staffEntry||!session||!!role?.can_issue||!!role?.admin;
+   $("staffPanel").hidden=!staffEntry||!session||(!role?.can_issue&&!role?.admin);
+   $("adminPanel").hidden=!staffEntry||!session||!role?.admin;
+   $("demoStaff").hidden=!staffEntry||!role?.admin;
+   if(!staffEntry||!role?.admin){$("adminPosts").replaceChildren();$("employees").replaceChildren();adminPosts=[];employees=[];}
  }
  function dateLabel(date){return date?formatter.format(new Date(date)):"";}
  function postCard(post,preview=false){
@@ -49,13 +69,19 @@
    }catch(e){tell("Julkaisuja ei saatu ladattua. Tarkista verkkoyhteys.","error");}
  }
  async function updateSession(s){
-   const token=++generation;session=s;role=null;updateAccount();
-   if(s){try{const data=await rpc("status");if(token!==generation)return;role=data;registrationOpen=!!data.registration_open;updateAccount();if(page==="staff"&&role.admin)loadAdmin();}catch(e){if(token===generation)tell(explain(e),"error");}}
+   const token=++generation;session=s;role=null;testStamps=0;clearTestCode();updateAccount();
+   if(!s){if(page==="pass"){pendingPass=true;nav("account");}return;}
+   try{
+     const data=await rpc("status");if(token!==generation)return;
+     role=data;registrationOpen=!!data.registration_open;updateAccount();
+     if(!staffEntry&&pendingPass){pendingPass=false;nav("pass");}
+     if(page==="staff"&&staffEntry&&role.admin)loadAdmin();
+   }catch(e){if(token===generation)tell(explain(e),"error");}
  }
  async function auth(action){
    const btn=action==="login"?$("loginBtn"):$("registerBtn");
    if(!$("authForm").reportValidity())return;
-   if(action==="register"&&!registrationOpen){tell("Rekisteröityminen on vielä suljettu.","error");return;}
+   if(action==="register"&&(staffEntry||!registrationOpen)){tell("Rekisteröityminen on vielä suljettu.","error");return;}
    btn.disabled=true;
    try{
     const email=$("email").value.trim(),password=$("password").value;
@@ -108,7 +134,7 @@
    }
  }
  async function loadAdmin(){
-   if(!role?.admin||adminLoading)return;
+   if(!staffEntry||!role?.admin||adminLoading)return;
    adminLoading=true;const token=generation;
    try{const [p,e]=await Promise.all([rpc("posts_list"),rpc("staff_list")]);if(token!==generation||!role?.admin)return;adminPosts=p.posts||[];employees=e.employees||[];renderAdmin();}catch(e){if(token===generation)tell(explain(e),"error");}finally{adminLoading=false;}
  }
@@ -121,21 +147,68 @@
      clearPost();tell("Luonnos tallennettu. Voit julkaista sen Julkaisut-listasta.","success");await Promise.all([loadAdmin(),loadPublic()]);
    }catch(e){tell(explain(e),"error");}finally{btn.disabled=false;}
  }
+ async function testRPC(action){
+   const {data,error}=await supa.rpc("singbox_club_demo_action",{p_action:action,p_token:null,p_purchase_ref:null});if(error)throw error;return data;
+ }
+ function qrTell(text,kind="info"){const el=$("qrMessage");el.hidden=!text;el.textContent=text||"";el.className="feedback "+kind;}
+ function clearTestCode(text,kind){
+   activeTestCode=null;testDeadline=0;$("qrPanel").hidden=true;$("testCodeText").textContent="";qrTell(text||"",kind);
+ }
+ function tickTest(){
+   if(!activeTestCode)return;
+   const left=Math.max(0,Math.ceil((testDeadline-performance.now())/1000));$("qrCountdown").textContent=left+" s";
+   if(!left)clearTestCode("Koodi vanheni. Luo uusi testileimakoodi.");
+ }
+ async function refreshTestStamps(){
+   if(!isTestUser()||page!=="pass"||testPollBusy||document.hidden)return;
+   testPollBusy=true;const g=generation;
+   try{const data=await testRPC("status");if(g!==generation||!isTestUser()||page!=="pass")return;
+     const previous=testStamps;testStamps=Number(data.stamps)||0;paintPass();
+     if(testStamps>previous&&activeTestCode)clearTestCode("Uusi testileima tallennettu!","success");
+   }catch(e){if(g===generation&&page==="pass")qrTell(explain(e),"error");}
+   finally{testPollBusy=false;}
+ }
+ function drawTestQR(text){
+   if(typeof window.qrcode!=="function")throw new Error("QR unavailable");
+   const q=window.qrcode(0,"M");q.addData(text);q.make();
+   const n=q.getModuleCount(),scale=7,margin=4,size=(n+margin*2)*scale,c=$("qrCanvas");c.width=size;c.height=size;
+   const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,size,size);ctx.fillStyle="#000";
+   for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))ctx.fillRect((x+margin)*scale,(y+margin)*scale,scale,scale);
+ }
+ async function issueTest(){
+   if(!isTestUser()||page!=="pass"||testBusy)return;
+   testBusy=true;$("issueTestCode").disabled=true;const g=generation;
+   try{
+     const data=await testRPC("issue");if(g!==generation||page!=="pass"||!isTestUser())return;
+     if(!data.ok||!data.token)throw new Error("Invalid code");
+     testStamps=Number(data.stamps)||0;paintPass();activeTestCode="SINGBOX-DEMO:"+data.token;
+     testDeadline=performance.now()+Math.max(0,Date.parse(data.expires_at)-Date.parse(data.server_now)-1000);
+     $("testCodeText").textContent=activeTestCode;qrTell("");
+     try{drawTestQR(activeTestCode);$("qrCanvas").hidden=false;}catch{$("qrCanvas").hidden=true;qrTell("QR-kuva ei latautunut. Kopioi testikoodi käsin.");}
+     $("qrPanel").hidden=false;tickTest();
+   }catch(e){if(g===generation&&page==="pass")qrTell(explain(e),"error");}finally{testBusy=false;$("issueTestCode").disabled=false;}
+ }
  async function init(){
+   $("customerNav").hidden=staffEntry;
+   $("staffAccount").hidden=!staffEntry;$("staffBack").hidden=!staffEntry;$("installInfo").hidden=staffEntry;
+   if(staffEntry){document.body.classList.add("staff-mode");$("brandLink").href="?view=staff";$("brandSubtitle").textContent="CLUB YLLÄPITO";}
    document.querySelectorAll("[data-nav]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.nav)));
    nav(page);renderPosts();updateAccount();
-   window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();installEvent=event;$("install").hidden=false;});
+   window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();if(!staffEntry){installEvent=event;$("install").hidden=false;}});
    $("install").addEventListener("click",async()=>{if(!installEvent)return;await installEvent.prompt();installEvent=null;$("install").hidden=true;});
    window.addEventListener("appinstalled",()=>{$("install").hidden=true;});
    // Cache only Club shell under its own path, never API or other SiNG BOX pages.
    if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js",{scope:"./"}).catch(()=>{});
    const cfg=window.SINGBOX_REPORT_CONFIG;
    if(!window.supabase?.createClient||!cfg){tell("Clubin yhteyttä ei saatu avattua. Päivitä sivu.","error");return;}
-   supa=window.supabase.createClient(cfg.supabaseUrl,cfg.publishableKey,{auth:{storageKey:"singbox-club-v1",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+   supa=window.supabase.createClient(cfg.supabaseUrl,cfg.publishableKey,{auth:{storageKey:staffEntry?"singbox-club-staff-v2":"singbox-club-customer-v2",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
    $("authForm").addEventListener("submit",e=>{e.preventDefault();auth("login");});
    $("registerBtn").addEventListener("click",()=>auth("register"));
    $("joinBtn").addEventListener("click",async()=>{try{await rpc("join");await updateSession(session);tell("Club-jäsenyys aktivoitu.","success");}catch(e){tell(explain(e),"error");}});
-   $("logoutBtn").addEventListener("click",async()=>{try{const {error}=await supa.auth.signOut({scope:"local"});if(error)throw error;await updateSession(null);tell("Kirjauduit ulos.");nav("home");}catch(e){tell(explain(e),"error");}});
+   $("logoutBtn").addEventListener("click",async()=>{try{const {error}=await supa.auth.signOut({scope:"local"});if(error)throw error;pendingPass=false;await updateSession(null);tell("Kirjauduit ulos.");nav(staffEntry?"staff":"home");}catch(e){tell(explain(e),"error");}});
+   $("issueTestCode").addEventListener("click",issueTest);
+   $("copyTestCode").addEventListener("click",async()=>{if(!activeTestCode)return;try{await navigator.clipboard.writeText(activeTestCode);qrTell("Testikoodi kopioitu.","success");}catch{qrTell("Kopioi koodi QR-kuvan alta käsin.");}});
+   setInterval(tickTest,250);setInterval(refreshTestStamps,2000);
    $("postForm").addEventListener("submit",savePost);$("clearPost").addEventListener("click",clearPost);
    await loadPublic();
    const {data,error}=await supa.auth.getSession();if(error){tell(explain(error),"error");return;}

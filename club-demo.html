@@ -15,20 +15,17 @@
   <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script defer src="raportti-config.js"></script>
-  <script defer src="club-demo.js?v=1"></script>
+  <script defer src="club-demo.js?v=2"></script>
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="club-demo.html" aria-label="SiNG BOX Club">
+    <a class="brand" id="demoBrand" href="club/" aria-label="SiNG BOX Club">
       <span class="brand-main">SiNG BOX</span><span class="brand-sub">CLUB</span>
     </a>
     <button class="outline small" id="logout" hidden>Kirjaudu ulos</button>
   </header>
   <main>
-    <nav class="tabs" aria-label="Testinäkymä">
-      <a id="customerLink" href="club-demo.html?view=customer">Asiakkaan näkymä</a>
-      <a id="staffLink" href="club-demo.html?view=staff">Työntekijän näkymä</a>
-    </nav>
+    <p id="demoRole" class="test-label" aria-live="polite"></p>
     <p class="test-label">SULJETTU TESTI · EI OIKEITA ETUJA</p>
     <section id="login" class="panel" hidden>
       <h1>Tervetuloa<span>.</span></h1>
