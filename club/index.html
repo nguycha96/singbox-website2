@@ -10,12 +10,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=3">
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script><script defer src="../raportti-config.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="app.js?v=5"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script><script defer src="../raportti-config.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="app.js?v=6"></script>
 </head>
 <body>
 <header class="header"><a class="brand" id="brandLink" href="./" aria-label="SiNG BOX Club"><span>SiNG BOX</span><small id="brandSubtitle">CLUB</small></a><button type="button" class="quiet" id="staffAccount" data-nav="account" hidden>Oma tunnus</button><button type="button" class="quiet" id="install" hidden>Asenna sovellus</button></header>
 <main>
- <div class="notice" role="note">Ennakkoversio · Ei vielä oikeita kanta-asiakasetuja</div>
  <p class="feedback" id="message" role="status" aria-live="polite" hidden></p>
  <section id="home" class="page" hidden>
   <h1>Tervetuloa <em>Clubiin.</em></h1>
@@ -27,7 +26,7 @@
   <h1>Leimapassi<em>.</em></h1>
   <div class="panel" id="passGate" hidden><h2>Club-jäsenyys tarvitaan</h2><p>Liity Clubiin, kun asiakasrekisteröityminen avataan.</p><button class="pink wide" data-nav="account">Omat tiedot →</button></div>
   <div id="passPanel" hidden>
-   <div class="pass"><div class="pass-title"><small id="passLabel">OMA LEIMAPASSI</small><span class="star">✦</span></div><h2 id="passCount">0 / 8 leimaa</h2><div id="passStamps" class="stamps"></div><p id="passNote">Leimatavoite on esimerkki. Oikeiden leimojen ja palkintojen käyttöönotto tehdään erikseen.</p></div>
+   <div class="pass"><div class="pass-title"><small id="passLabel">OMA LEIMAPASSI</small><span class="star">✦</span></div><h2 id="passCount">0 / 8 leimaa</h2><div id="passStamps" class="stamps"></div><p id="passNote">Seuraa leimakertymääsi omasta leimapassistasi.</p></div>
    <div id="testActions" hidden><button class="pink wide" id="issueTestCode">Näytä oma testileimakoodi</button><p class="muted">Koodin voi lukea työntekijän erillisellä testisivulla. Testileimoilla ei ole rahallista arvoa.</p></div>
    <p class="feedback" id="qrMessage" role="status" aria-live="polite" hidden></p>
    <div class="panel qr-panel" id="qrPanel" hidden><div class="section-title"><h2>Näytä koodi työntekijälle</h2><strong id="qrCountdown">30 s</strong></div><canvas id="qrCanvas" width="270" height="270" aria-label="Kertakäyttöinen QR-koodi"></canvas><p class="muted">Koodi vanhenee 30 sekunnissa.</p><button class="outline wide" id="copyTestCode">Kopioi testikoodi</button><output id="testCodeText" class="code"></output></div>

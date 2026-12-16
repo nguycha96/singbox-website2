@@ -32,7 +32,7 @@
    $("passGate").hidden=!session||!role||member||test;
    $("testActions").hidden=!test;
    $("passLabel").textContent=test?"SULJETTU TESTILEIMAPASSI":"OMA LEIMAPASSI";
-   $("passNote").textContent=test?"Vain testileimoja, ei oikeita kanta-asiakasetuja.":"Leimatavoite on esimerkki. Oikeat leimat otetaan käyttöön erikseen.";
+   $("passNote").textContent=test?"Vain testileimoja, ei oikeita kanta-asiakasetuja.":"Seuraa leimakertymääsi omasta leimapassistasi.";
  }
  function updateAccount(){
    const member=!!role?.member;paintPass();
@@ -49,17 +49,17 @@
    if(!staffEntry||!role?.admin){$("adminPosts").replaceChildren();$("employees").replaceChildren();adminPosts=[];employees=[];if($("pinDialog").open)clearPinDialog();}
  }
  function dateLabel(date){return date?formatter.format(new Date(date)):"";}
- function postCard(post,preview=false){
-   const el=make("article","post "+post.kind),kicker=make("div","kicker",preview?"ESIMERKKI · EI VOIMASSA":post.kind==="campaign"?"Kampanja":"Uutinen");
+ function postCard(post){
+   const el=make("article","post "+post.kind),kicker=make("div","kicker",post.kind==="campaign"?"Kampanja":"Uutinen");
    el.append(kicker,make("h3",null,post.title),make("p",null,post.body));
-   if(!preview&&post.published_at)el.append(make("p",null,"Julkaistu "+dateLabel(post.published_at)));
+   if(post.published_at)el.append(make("p",null,"Julkaistu "+dateLabel(post.published_at)));
    return el;
  }
- const previews=[{kind:"campaign",title:"Tuplaleimaviikonloppu",body:"Esimerkki siitä, miten ajankohtainen kampanja näkyy Clubissa."},{kind:"news",title:"Uutta SiNG BOXissa",body:"Esimerkki: täällä kerromme tapahtumista, uudesta menusta ja muista kuulumisista."}];
  function renderPosts(){
    for(const [kind,ids] of [["campaign",["homeCampaigns","allCampaigns"]],["news",["homeNews","allNews"]]]){
      const filtered=posts.filter(p=>p.kind===kind);
-     for(const id of ids){const el=$(id);el.replaceChildren();if(filtered.length){for(const p of filtered.slice(0,id.startsWith("home")?2:undefined))el.append(postCard(p));}else el.append(postCard(previews.find(p=>p.kind===kind),true));}
+     const emptyText=kind==="campaign"?"Ei tällä hetkellä ajankohtaisia kampanjoita.":"Ei vielä julkaistuja uutisia.";
+     for(const id of ids){const el=$(id);el.replaceChildren();if(filtered.length){for(const p of filtered.slice(0,id.startsWith("home")?2:undefined))el.append(postCard(p));}else el.append(make("p","post empty",emptyText));}
    }
  }
  async function loadPublic(){
