@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#001b14"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>SiNG BOX Club</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1">
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script><script defer src="../raportti-config.js"></script><script defer src="app.js?v=1"></script>
+</head>
+<body>
+<header class="header"><a class="brand" href="./" aria-label="SiNG BOX Club"><span>SiNG BOX</span><small>CLUB</small></a><button type="button" class="quiet" id="install" hidden>Asenna sovellus</button></header>
+<main>
+ <div class="notice" role="note">Ennakkoversio · Ei vielä oikeita kanta-asiakasetuja</div>
+ <p class="feedback" id="message" role="status" aria-live="polite" hidden></p>
+ <section id="home" class="page">
+  <h1>Tervetuloa <em>Clubiin.</em></h1>
+  <div class="pass" id="homePass"><div class="pass-title"><small>SiNG BOX CLUB</small><span class="star">✦</span></div><h2>Oma leimapassi</h2><p id="homeCount">Liity Clubiin ja kerää leimoja.</p><div id="homeStamps" class="stamps"></div><button data-nav="pass" class="pink wide">Avaa leimapassi →</button></div>
+  <div class="section-title"><h2>Kampanjat</h2><button class="text-btn" data-nav="campaigns">Kaikki edut →</button></div><div class="posts" id="homeCampaigns"></div>
+  <div class="section-title"><h2>Uutiset</h2><button class="text-btn" data-nav="news">Kaikki uutiset →</button></div><div class="posts" id="homeNews"></div>
+ </section>
+ <section id="pass" class="page" hidden>
+  <h1>Leimapassi<em>.</em></h1>
+  <div class="pass"><div class="pass-title"><small>OMA LEIMAPASSI</small><span class="star">✦</span></div><h2 id="passCount">0 / 8 leimaa</h2><div id="passStamps" class="stamps"></div><p>Leimatavoite on esimerkki. Oikeiden leimojen ja palkintojen käyttöönotto tehdään erikseen.</p></div>
+  <a class="pink wide" href="../club-demo.html?view=customer">Kokeile QR-leimapassia →</a><p class="muted">Testi tarvitsee nykyisen ylläpitäjätunnuksen eikä kerrytä oikeita etuja.</p>
+ </section>
+ <section id="campaigns" class="page" hidden><h1>Kampanjat<em>.</em></h1><div id="allCampaigns" class="posts"></div></section>
+ <section id="news" class="page" hidden><h1>Uutiset<em>.</em></h1><div id="allNews" class="posts"></div></section>
+ <section id="account" class="page" hidden>
+  <h1>Omat tiedot<em>.</em></h1>
+  <div id="guestPanel" class="panel">
+   <h2>Kirjaudu Clubiin</h2><p id="registrationInfo">Asiakasrekisteröityminen avataan myöhemmin.</p>
+   <form id="authForm">
+    <label>Sähköposti<input type="email" id="email" autocomplete="username" required></label>
+    <label>Salasana<input type="password" id="password" autocomplete="current-password" required></label>
+    <button id="loginBtn" class="pink wide" type="submit">Kirjaudu sisään →</button>
+    <button id="registerBtn" class="outline wide" type="button" hidden>Luo asiakastunnus</button>
+   </form>
+  </div>
+  <div id="accountPanel" class="panel" hidden><h2>Oma tunnus</h2><p id="accountEmail"></p><p id="accountStatus"></p><button class="pink wide" id="joinBtn" hidden>Liity Clubin jäseneksi</button><button class="outline wide" id="logoutBtn">Kirjaudu ulos</button></div>
+  <div class="panel"><h2>Sovellus aloitusnäyttöön</h2><p>Android: avaa selaimen valikko ja valitse Asenna sovellus. iPhone: avaa Safarin jakovalikko ja valitse Lisää Koti-valikkoon.</p></div>
+  <button class="outline wide" id="staffLink" data-nav="staff">Työntekijän ja ylläpidon näkymä →</button>
+ </section>
+ <section id="staff" class="page" hidden>
+  <h1>Clubin ylläpito<em>.</em></h1>
+  <div id="staffGuest" class="panel"><p>Kirjaudu nykyisellä työntekijä- tai ylläpitäjätunnuksellasi.</p><button data-nav="account" class="pink wide">Kirjaudu →</button></div>
+  <div id="staffDenied" class="panel" hidden><p>Tunnuksella ei ole Clubin käyttöoikeuksia. Pyydä ylläpitäjältä tarvittava oikeus.</p></div>
+  <div id="staffPanel" hidden><div class="panel"><h2>Leimojen myöntäminen</h2><p id="staffInfo">Oikeiden leimojen myöntäminen ei ole vielä käytössä.</p><a id="demoStaff" href="../club-demo.html?view=staff" class="pink wide" hidden>Avaa QR-lukijan testi →</a></div></div>
+  <div id="adminPanel" hidden>
+   <div class="panel"><h2>Luo kampanja tai uutinen</h2>
+    <form id="postForm">
+     <input id="postId" type="hidden">
+     <label>Tyyppi<select id="postKind"><option value="campaign">Kampanja</option><option value="news">Uutinen</option></select></label>
+     <label>Otsikko<input id="postTitle" maxlength="120" required></label>
+     <label>Sisältö<textarea id="postBody" maxlength="4000" rows="5" required></textarea></label>
+     <div class="date-row"><label>Alkaa (valinnainen)<input id="postStart" placeholder="pp.kk.vvvv" inputmode="numeric"></label><label>Viimeinen päivä (valinnainen)<input id="postEnd" placeholder="pp.kk.vvvv" inputmode="numeric"></label></div>
+     <p class="muted">Tallenna ensin luonnokseksi. Julkaise erikseen, kun sisältö on valmis.</p><button id="savePost" type="submit" class="pink wide">Tallenna luonnos</button><button id="clearPost" class="outline wide" type="button">Uusi luonnos</button>
+    </form>
+   </div>
+   <div class="panel"><h2>Julkaisut</h2><div id="adminPosts"></div></div>
+   <div class="panel"><h2>Työntekijöiden leimaamisoikeudet</h2><p>Oikeus tallennetaan nykyiselle työntekijälle. Varsinainen leimojen myöntäminen kytketään myöhemmin.</p><div id="employees"></div></div>
+  </div>
+ </section>
+</main>
+<nav class="bottom" aria-label="Clubin päävalikko">
+ <button data-nav="home"><span aria-hidden="true">⌂</span>Etusivu</button><button data-nav="pass"><span aria-hidden="true">✦</span>Leimapassi</button><button data-nav="campaigns"><span aria-hidden="true">◇</span>Edut</button><button data-nav="news"><span aria-hidden="true">▤</span>Uutiset</button><button data-nav="account"><span aria-hidden="true">○</span>Omat tiedot</button>
+</nav>
+<noscript>SiNG BOX Club tarvitsee JavaScriptin.</noscript>
+</body></html>
