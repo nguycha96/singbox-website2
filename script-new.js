@@ -603,6 +603,31 @@ const translations = {
         "nav.home": "Home",
         "nav.rooms": "Rooms",
         "nav.food": "Food & Drinks",
+        "nav.club": "Campaigns",
+        "club.eyebrow": "SiNG BOX Club",
+        "club.title": "Campaigns &amp; Club<span>.</span>",
+        "club.intro": "Your favourite karaoke spot, right in your pocket. Discover Club: a digital stamp card, offers and news in one app.",
+        "club.pass.title": "Digital stamp card",
+        "club.pass.text": "Collect stamps for karaoke hours once the loyalty programme launches and follow your progress in Club.",
+        "club.offers.title": "Campaigns &amp; offers",
+        "club.offers.text": "Find SiNG BOX campaigns, special offers and upcoming member benefits.",
+        "club.news.title": "News &amp; events",
+        "club.news.text": "Stay up to date with events, new products and the latest from SiNG BOX.",
+        "club.open": "Explore Club",
+        "club.status": "Preview available now. Customer registration and real loyalty benefits will open later.",
+        "club.iphone.caption": "iPhone · Home",
+        "club.android.caption": "Android · Stamp card",
+        "club.preview": "App illustrations with example content. No active benefits.",
+        "club.install.title": "Install SiNG BOX Club",
+        "club.install.intro": "Add Club directly from your phone’s browser. No App Store or Google Play download needed.",
+        "club.ios.1": "Open SiNG BOX Club in Safari.",
+        "club.ios.2": "Tap the Share button and choose Add to Home Screen.",
+        "club.ios.3": "If shown, enable Open as Web App, then tap Add.",
+        "club.android.1": "Open SiNG BOX Club in Chrome.",
+        "club.android.2": "Tap the three-dot menu and select Install and create shortcut, Add to Home screen or Install app.",
+        "club.android.3": "Confirm Install. Club appears on your home screen.",
+        "club.install.button": "Open Club on your phone",
+        "club.install.note": "Installation is possible during the preview. Membership and real rewards are not available yet.",
         "nav.about": "About Us",
         "nav.contact": "Contact",
 
@@ -884,6 +909,31 @@ const translations = {
         "nav.home": "Etusivu",
         "nav.rooms": "Huoneet",
         "nav.food": "Ruoka & juomat",
+        "nav.club": "Kampanjat",
+        "club.eyebrow": "SiNG BOX Club",
+        "club.title": "Kampanjat &amp; Club<span>.</span>",
+        "club.intro": "Lempikaraokepaikkasi kulkee mukana. Tutustu Clubiin, josta löydät digitaalisen leimapassin, tarjoukset ja uutiset.",
+        "club.pass.title": "Digitaalinen leimapassi",
+        "club.pass.text": "Kerää leimoja karaoketunneista, kun kanta-asiakasohjelma avataan, ja seuraa kertymääsi Clubissa.",
+        "club.offers.title": "Kampanjat ja tarjoukset",
+        "club.offers.text": "Löydä SiNG BOXin ajankohtaiset kampanjat, tarjoukset ja tulevat jäsenedut.",
+        "club.news.title": "Uutiset ja tapahtumat",
+        "club.news.text": "Pysy ajan tasalla tapahtumista, uutuuksista ja SiNG BOXin kuulumisista.",
+        "club.open": "Tutustu Clubiin",
+        "club.status": "Ennakkoversio on jo tutustuttavissa. Asiakasrekisteröityminen ja oikeat kanta-asiakasedut avataan myöhemmin.",
+        "club.iphone.caption": "iPhone · Etusivu",
+        "club.android.caption": "Android · Leimapassi",
+        "club.preview": "Havainnekuvat sovelluksesta ja esimerkkisisällöistä. Ei voimassa olevia etuja.",
+        "club.install.title": "Asenna SiNG BOX Club",
+        "club.install.intro": "Lisää Club suoraan puhelimesi selaimesta. Et tarvitse App Storea tai Google Playta.",
+        "club.ios.1": "Avaa SiNG BOX Club Safarilla.",
+        "club.ios.2": "Paina Jaa-painiketta ja valitse Lisää Koti-valikkoon.",
+        "club.ios.3": "Jos valinta näkyy, laita Avaa verkkoappina päälle ja paina Lisää.",
+        "club.android.1": "Avaa SiNG BOX Club Chromella.",
+        "club.android.2": "Paina kolmea pistettä ja valitse Asenna ja luo pikakuvake, Lisää aloitusnäyttöön tai Asenna sovellus.",
+        "club.android.3": "Vahvista Asenna. Club ilmestyy aloitusnäyttöösi.",
+        "club.install.button": "Avaa Club puhelimellasi",
+        "club.install.note": "Sovelluksen voi asentaa ennakkoversiosta. Jäsenyys ja oikeat edut eivät ole vielä käytössä.",
         "nav.about": "Meistä",
         "nav.contact": "Yhteystiedot",
 
@@ -2262,6 +2312,11 @@ const navigationSections = [
     },
 
     {
+        id: "club",
+        nav: "#club"
+    },
+
+    {
         id: "about",
         nav: "#about"
     },
@@ -2567,7 +2622,7 @@ window.addEventListener(
         */
 
         if (
-            window.innerWidth > 950
+            window.innerWidth > 1180
         ) {
             closeMenu();
         }

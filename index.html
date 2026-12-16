@@ -34,7 +34,7 @@
         rel="stylesheet"
     >
 
-    <link rel="stylesheet" href="style-new.css">
+    <link rel="stylesheet" href="style-new.css?v=club1">
 </head>
 
 
@@ -103,6 +103,13 @@
                 data-i18n="nav.food"
             >
                 Food & Drinks
+            </a>
+
+            <a
+                href="#club"
+                data-i18n="nav.club"
+            >
+                Campaigns
             </a>
 
             <a
@@ -1028,6 +1035,92 @@
 
 
 
+
+<!-- =====================================================
+     SiNG BOX CLUB · CAMPAIGNS
+===================================================== -->
+
+<section class="club-promo" id="club" aria-labelledby="club-title">
+    <div class="club-promo-inner">
+        <div class="club-overview">
+            <div class="club-copy">
+                <p class="eyebrow" data-i18n="club.eyebrow">SiNG BOX Club</p>
+                <h2 id="club-title" data-i18n="club.title">Campaigns &amp; Club<span>.</span></h2>
+                <p class="club-intro" data-i18n="club.intro">Your favourite karaoke spot, right in your pocket. Discover Club: a digital stamp card, offers and news in one app.</p>
+
+                <div class="club-features">
+                    <div class="club-feature">
+                        <span class="club-feature-icon" aria-hidden="true">✦</span>
+                        <div><h3 data-i18n="club.pass.title">Digital stamp card</h3><p data-i18n="club.pass.text">Collect stamps for karaoke hours once the loyalty programme launches and follow your progress in Club.</p></div>
+                    </div>
+                    <div class="club-feature">
+                        <span class="club-feature-icon" aria-hidden="true">◇</span>
+                        <div><h3 data-i18n="club.offers.title">Campaigns &amp; offers</h3><p data-i18n="club.offers.text">Find SiNG BOX campaigns, special offers and upcoming member benefits.</p></div>
+                    </div>
+                    <div class="club-feature">
+                        <span class="club-feature-icon" aria-hidden="true">▤</span>
+                        <div><h3 data-i18n="club.news.title">News &amp; events</h3><p data-i18n="club.news.text">Stay up to date with events, new products and the latest from SiNG BOX.</p></div>
+                    </div>
+                </div>
+
+                <a class="pink-button club-open" href="club/">
+                    <span data-i18n="club.open">Explore Club</span>
+                    <span class="button-arrow" aria-hidden="true">→</span>
+                </a>
+                <p class="club-status" data-i18n="club.status">Preview available now. Customer registration and real loyalty benefits will open later.</p>
+            </div>
+
+            <div class="club-visual">
+                <div class="club-phones">
+                    <figure>
+                        <a href="images/club-iphone.webp" target="_blank" rel="noopener" class="club-phone-image">
+                            <img src="images/club-iphone.webp" width="824" height="1768" loading="lazy" decoding="async" alt="SiNG BOX Club — iPhone, Etusivu / Home">
+                        </a>
+                        <figcaption data-i18n="club.iphone.caption">iPhone · Home</figcaption>
+                    </figure>
+                    <figure>
+                        <a href="images/club-android.webp" target="_blank" rel="noopener" class="club-phone-image">
+                            <img src="images/club-android.webp" width="824" height="1768" loading="lazy" decoding="async" alt="SiNG BOX Club — Android, Leimapassi / Stamp card">
+                        </a>
+                        <figcaption data-i18n="club.android.caption">Android · Stamp card</figcaption>
+                    </figure>
+                </div>
+                <p class="club-preview-caption" data-i18n="club.preview">App illustrations with example content. No active benefits.</p>
+            </div>
+        </div>
+
+        <div class="club-install" id="club-install">
+            <div class="club-install-heading">
+                <h3 data-i18n="club.install.title">Install SiNG BOX Club</h3>
+                <p data-i18n="club.install.intro">Add Club directly from your phone’s browser. No App Store or Google Play download needed.</p>
+            </div>
+            <div class="club-install-grid">
+                <article class="club-install-card">
+                    <div class="club-install-device"><span aria-hidden="true" class="club-device-icon club-device-ios"></span><h4>iPhone <small>Safari</small></h4></div>
+                    <ol>
+                        <li data-i18n="club.ios.1">Open SiNG BOX Club in Safari.</li>
+                        <li data-i18n="club.ios.2">Tap the Share button and choose Add to Home Screen.</li>
+                        <li data-i18n="club.ios.3">If shown, enable Open as Web App, then tap Add.</li>
+                    </ol>
+                </article>
+                <article class="club-install-card">
+                    <div class="club-install-device"><span aria-hidden="true" class="club-device-icon club-device-android"></span><h4>Android <small>Chrome</small></h4></div>
+                    <ol>
+                        <li data-i18n="club.android.1">Open SiNG BOX Club in Chrome.</li>
+                        <li data-i18n="club.android.2">Tap the three-dot menu and select Install and create shortcut, Add to Home screen or Install app.</li>
+                        <li data-i18n="club.android.3">Confirm Install. Club appears on your home screen.</li>
+                    </ol>
+                </article>
+            </div>
+            <div class="club-install-action">
+                <a href="club/" class="outline-button club-open"><span data-i18n="club.install.button">Open Club on your phone</span><span class="button-arrow" aria-hidden="true">→</span></a>
+                <p data-i18n="club.install.note">Installation is possible during the preview. Membership and real rewards are not available yet.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+
 <!-- =====================================================
      ABOUT US
 ===================================================== -->
@@ -1380,6 +1473,13 @@
         </a>
 
         <a
+                href="#club"
+                data-i18n="nav.club"
+            >
+                Campaigns
+            </a>
+
+            <a
             href="#about"
             data-i18n="nav.about"
         >
@@ -1434,7 +1534,7 @@
 <!-- SiNG BOX -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-<script src="script-new.js"></script>
+<script src="script-new.js?v=club1"></script>
 
 </body>
 </html>

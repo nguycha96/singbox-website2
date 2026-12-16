@@ -29,6 +29,7 @@ const translations = {
         "nav.home": "Etusivu",
         "nav.rooms": "Huoneet",
         "nav.food": "Ruoka & juomat",
+        "nav.club": "Kampanjat",
         "nav.about": "Meistä",
         "nav.contact": "Yhteystiedot",
 
@@ -68,6 +69,7 @@ const translations = {
         "nav.home": "Home",
         "nav.rooms": "Rooms",
         "nav.food": "Food & Drinks",
+        "nav.club": "Campaigns",
         "nav.about": "About Us",
         "nav.contact": "Contact",
 
