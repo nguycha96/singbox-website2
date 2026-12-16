@@ -1271,6 +1271,17 @@ function setLanguage(language) {
 
     document.documentElement.lang =
         language;
+    /* Keep Club illustrations and the app language in sync with the website. */
+    document.querySelectorAll("[data-club-phone]").forEach(link => {
+        const image = link.querySelector("img");
+        const source = language === "fi" ? link.dataset.imageFi : link.dataset.imageEn;
+        if (link.getAttribute("href") !== source) link.setAttribute("href", source);
+        if (image && image.getAttribute("src") !== source) image.setAttribute("src", source);
+    });
+    document.querySelectorAll("[data-club-link]").forEach(link => {
+        link.setAttribute("href", "club/?lang=" + language);
+    });
+
 
 
     /* Save selected language */

@@ -9,72 +9,73 @@
 <title>SiNG BOX Club</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script><script defer src="../raportti-config.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="app.js?v=6"></script>
+<link rel="stylesheet" href="style.css?v=4">
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script><script defer src="../raportti-config.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="app.js?v=7"></script>
 </head>
 <body>
-<header class="header"><a class="brand" id="brandLink" href="./" aria-label="SiNG BOX Club"><span>SiNG BOX</span><small id="brandSubtitle">CLUB</small></a><button type="button" class="quiet" id="staffAccount" data-nav="account" hidden>Oma tunnus</button><button type="button" class="quiet" id="install" hidden>Asenna sovellus</button></header>
+<header class="header"><a class="brand" id="brandLink" href="./" aria-label="SiNG BOX Club"><span>SiNG BOX</span><small id="brandSubtitle">CLUB</small></a><div class="header-actions"><div class="club-languages" aria-label="Kieli" data-en-aria="Language"><button type="button" data-club-lang="fi" aria-label="Suomi" aria-pressed="true">FI</button><span aria-hidden="true">|</span><button type="button" data-club-lang="en" aria-label="English" aria-pressed="false">EN</button></div><button type="button" class="quiet" id="staffAccount" data-nav="account" hidden data-en="My account">Oma tunnus</button><button type="button" class="quiet" id="install" hidden data-en="Install app">Asenna sovellus</button></div></header>
 <main>
  <p class="feedback" id="message" role="status" aria-live="polite" hidden></p>
  <section id="home" class="page" hidden>
-  <h1>Tervetuloa <em>Clubiin.</em></h1>
-  <div class="pass" id="homePass"><div class="pass-title"><small>SiNG BOX CLUB</small><span class="star">✦</span></div><h2>Oma leimapassi</h2><p id="homeCount">Liity Clubiin ja kerää leimoja.</p><div id="homeStamps" class="stamps"></div><button data-nav="pass" class="pink wide">Avaa leimapassi →</button></div>
-  <div class="section-title"><h2>Kampanjat</h2><button class="text-btn" data-nav="campaigns">Kaikki edut →</button></div><div class="posts" id="homeCampaigns"></div>
-  <div class="section-title"><h2>Uutiset</h2><button class="text-btn" data-nav="news">Kaikki uutiset →</button></div><div class="posts" id="homeNews"></div>
+  <h1><span data-en="Welcome">Tervetuloa</span> <em data-en="to Club.">Clubiin.</em></h1>
+  <div class="pass" id="homePass"><div class="pass-title"><small>SiNG BOX CLUB</small><span class="star">✦</span></div><h2 data-en="My stamp card">Oma leimapassi</h2><p id="homeCount" data-en="Join Club and collect stamps.">Liity Clubiin ja kerää leimoja.</p><div id="homeStamps" class="stamps"></div><button data-nav="pass" class="pink wide" data-en="Open stamp card →">Avaa leimapassi →</button></div>
+  <div class="section-title"><h2 data-en="Campaigns">Kampanjat</h2><button class="text-btn" data-nav="campaigns" data-en="All offers →">Kaikki edut →</button></div><div class="posts" id="homeCampaigns"></div>
+  <div class="section-title"><h2 data-en="News">Uutiset</h2><button class="text-btn" data-nav="news" data-en="All news →">Kaikki uutiset →</button></div><div class="posts" id="homeNews"></div>
  </section>
  <section id="pass" class="page" hidden>
-  <h1>Leimapassi<em>.</em></h1>
-  <div class="panel" id="passGate" hidden><h2>Club-jäsenyys tarvitaan</h2><p>Liity Clubiin, kun asiakasrekisteröityminen avataan.</p><button class="pink wide" data-nav="account">Omat tiedot →</button></div>
+  <h1><span data-en="Stamp card">Leimapassi</span><em>.</em></h1>
+  <div class="panel" id="passGate" hidden><h2 data-en="Club membership required">Club-jäsenyys tarvitaan</h2><p data-en="Join Club when customer registration opens.">Liity Clubiin, kun asiakasrekisteröityminen avataan.</p><button class="pink wide" data-nav="account" data-en="My account →">Omat tiedot →</button></div>
   <div id="passPanel" hidden>
-   <div class="pass"><div class="pass-title"><small id="passLabel">OMA LEIMAPASSI</small><span class="star">✦</span></div><h2 id="passCount">0 / 8 leimaa</h2><div id="passStamps" class="stamps"></div><p id="passNote">Seuraa leimakertymääsi omasta leimapassistasi.</p></div>
-   <div id="testActions" hidden><button class="pink wide" id="issueTestCode">Näytä oma testileimakoodi</button><p class="muted">Koodin voi lukea työntekijän erillisellä testisivulla. Testileimoilla ei ole rahallista arvoa.</p></div>
+   <div class="pass"><div class="pass-title"><small id="passLabel" data-en="MY STAMP CARD">OMA LEIMAPASSI</small><span class="star">✦</span></div><h2 id="passCount" data-en="0 / 8 stamps">0 / 8 leimaa</h2><div id="passStamps" class="stamps"></div><p id="passNote" data-en="Keep track of your stamps in your stamp card.">Seuraa leimakertymääsi omasta leimapassistasi.</p></div>
+   <div id="testActions" hidden><button class="pink wide" id="issueTestCode" data-en="Show my test stamp code">Näytä oma testileimakoodi</button><p class="muted" data-en="Staff can scan the code on the separate test page. Test stamps have no monetary value.">Koodin voi lukea työntekijän erillisellä testisivulla. Testileimoilla ei ole rahallista arvoa.</p></div>
    <p class="feedback" id="qrMessage" role="status" aria-live="polite" hidden></p>
-   <div class="panel qr-panel" id="qrPanel" hidden><div class="section-title"><h2>Näytä koodi työntekijälle</h2><strong id="qrCountdown">30 s</strong></div><canvas id="qrCanvas" width="270" height="270" aria-label="Kertakäyttöinen QR-koodi"></canvas><p class="muted">Koodi vanhenee 30 sekunnissa.</p><button class="outline wide" id="copyTestCode">Kopioi testikoodi</button><output id="testCodeText" class="code"></output></div>
+   <div class="panel qr-panel" id="qrPanel" hidden><div class="section-title"><h2 data-en="Show your code to staff">Näytä koodi työntekijälle</h2><strong id="qrCountdown">30 s</strong></div><canvas id="qrCanvas" width="270" height="270" aria-label="Kertakäyttöinen QR-koodi" data-en-aria="One-time QR code"></canvas><p class="muted" data-en="The code expires in 30 seconds.">Koodi vanhenee 30 sekunnissa.</p><button class="outline wide" id="copyTestCode" data-en="Copy test code">Kopioi testikoodi</button><output id="testCodeText" class="code"></output></div>
   </div>
  </section>
- <section id="campaigns" class="page" hidden><h1>Kampanjat<em>.</em></h1><div id="allCampaigns" class="posts"></div></section>
- <section id="news" class="page" hidden><h1>Uutiset<em>.</em></h1><div id="allNews" class="posts"></div></section>
+ <section id="campaigns" class="page" hidden><h1><span data-en="Campaigns">Kampanjat</span><em>.</em></h1><div id="allCampaigns" class="posts"></div></section>
+ <section id="news" class="page" hidden><h1><span data-en="News">Uutiset</span><em>.</em></h1><div id="allNews" class="posts"></div></section>
  <section id="account" class="page" hidden>
-  <h1>Omat tiedot<em>.</em></h1>
+  <h1><span data-en="Account">Omat tiedot</span><em>.</em></h1>
   <div id="guestPanel" class="panel">
-   <h2>Kirjaudu Clubiin</h2><p id="registrationInfo">Asiakasrekisteröityminen avataan myöhemmin.</p>
+   <h2 data-en="Sign in to Club">Kirjaudu Clubiin</h2><p id="registrationInfo" data-en="Customer registration will open later.">Asiakasrekisteröityminen avataan myöhemmin.</p>
    <form id="authForm">
-    <label>Sähköposti<input type="email" id="email" autocomplete="username" required></label>
-    <label>Salasana<input type="password" id="password" autocomplete="current-password" required></label>
-    <button id="loginBtn" class="pink wide" type="submit">Kirjaudu sisään →</button>
-    <button id="registerBtn" class="outline wide" type="button" hidden>Luo asiakastunnus</button>
+    <label><span data-en="Email">Sähköposti</span><input type="email" id="email" autocomplete="username" required></label>
+    <label><span data-en="Password">Salasana</span><input type="password" id="password" autocomplete="current-password" required></label>
+    <button id="loginBtn" class="pink wide" type="submit" data-en="Sign in →">Kirjaudu sisään →</button>
+    <button id="registerBtn" class="outline wide" type="button" hidden data-en="Create an account">Luo asiakastunnus</button>
    </form>
   </div>
-  <div id="accountPanel" class="panel" hidden><h2>Oma tunnus</h2><p id="accountEmail"></p><p id="accountStatus"></p><button class="pink wide" id="joinBtn" hidden>Liity Clubin jäseneksi</button><button class="outline wide" id="logoutBtn">Kirjaudu ulos</button></div>
-  <div class="panel" id="installInfo"><h2>Sovellus aloitusnäyttöön</h2><p>Android: avaa selaimen valikko ja valitse Asenna sovellus. iPhone: avaa Safarin jakovalikko ja valitse Lisää Koti-valikkoon.</p></div>
-  <button class="outline wide" id="staffBack" data-nav="staff" hidden>Takaisin ylläpitoon →</button>
+  <div id="accountPanel" class="panel" hidden><h2 data-en="My account">Oma tunnus</h2><p id="accountEmail"></p><p id="accountStatus"></p><button class="pink wide" id="joinBtn" hidden data-en="Join Club">Liity Clubin jäseneksi</button><button class="outline wide" id="logoutBtn" data-en="Sign out">Kirjaudu ulos</button></div>
+  <div class="panel" id="installInfo"><h2 data-en="Add the app to your home screen">Sovellus aloitusnäyttöön</h2><p data-en="Android: open the browser menu and select Install app. iPhone: open the Safari share menu and select Add to Home Screen.">Android: avaa selaimen valikko ja valitse Asenna sovellus. iPhone: avaa Safarin jakovalikko ja valitse Lisää Koti-valikkoon.</p></div>
+  <button class="outline wide" id="staffBack" data-nav="staff" hidden data-en="Back to administration →">Takaisin ylläpitoon →</button>
  </section>
  <section id="staff" class="page" hidden>
-  <h1>Clubin ylläpito<em>.</em></h1>
-  <div id="staffGuest" class="panel"><p>Kirjaudu nykyisellä työntekijä- tai ylläpitäjätunnuksellasi.</p><button data-nav="account" class="pink wide">Kirjaudu →</button></div>
-  <div id="staffDenied" class="panel" hidden><p>Tunnuksella ei ole Clubin käyttöoikeuksia. Pyydä ylläpitäjältä tarvittava oikeus.</p></div>
-  <div id="staffPanel" hidden><div class="panel"><h2>Leimojen myöntäminen</h2><p id="staffInfo">Oikeiden leimojen myöntäminen ei ole vielä käytössä.</p><a id="demoStaff" href="../club-demo.html?view=staff" class="pink wide" hidden>Avaa ylläpitäjän QR-testi →</a></div></div>
+  <h1><span data-en="Club administration">Clubin ylläpito</span><em>.</em></h1>
+  <div id="staffGuest" class="panel"><p data-en="Sign in with your existing staff or administrator account.">Kirjaudu nykyisellä työntekijä- tai ylläpitäjätunnuksellasi.</p><button data-nav="account" class="pink wide" data-en="Sign in →">Kirjaudu →</button></div>
+  <div id="staffDenied" class="panel" hidden><p data-en="This account does not have Club access. Ask an administrator for access.">Tunnuksella ei ole Clubin käyttöoikeuksia. Pyydä ylläpitäjältä tarvittava oikeus.</p></div>
+  <div id="staffPanel" hidden><div class="panel"><h2 data-en="Award stamps">Leimojen myöntäminen</h2><p id="staffInfo" data-en="Awarding real stamps is not yet enabled.">Oikeiden leimojen myöntäminen ei ole vielä käytössä.</p><a id="demoStaff" href="../club-demo.html?view=staff" class="pink wide" hidden data-en="Open administrator QR test →">Avaa ylläpitäjän QR-testi →</a></div></div>
   <div id="adminPanel" hidden>
-   <div class="panel"><h2>Testivaraukset</h2><p>Luo kuvitteelliset varaukset, joita työntekijä voi valita tabletilla.</p><button id="makeTestBookings" class="outline wide" type="button">Luo testivarauksia</button></div>
-   <div class="panel"><h2>Luo kampanja tai uutinen</h2>
+   <div class="panel"><h2 data-en="Test bookings">Testivaraukset</h2><p data-en="Create sample bookings for staff to select on the tablet.">Luo kuvitteelliset varaukset, joita työntekijä voi valita tabletilla.</p><button id="makeTestBookings" class="outline wide" type="button" data-en="Create test bookings">Luo testivarauksia</button></div>
+   <div class="panel"><h2 data-en="Create a campaign or news post">Luo kampanja tai uutinen</h2>
     <form id="postForm">
      <input id="postId" type="hidden">
-     <label>Tyyppi<select id="postKind"><option value="campaign">Kampanja</option><option value="news">Uutinen</option></select></label>
-     <label>Otsikko<input id="postTitle" maxlength="120" required></label>
-     <label>Sisältö<textarea id="postBody" maxlength="4000" rows="5" required></textarea></label>
-     <div class="date-row"><label>Alkaa (valinnainen)<input id="postStart" placeholder="pp.kk.vvvv" inputmode="numeric"></label><label>Viimeinen päivä (valinnainen)<input id="postEnd" placeholder="pp.kk.vvvv" inputmode="numeric"></label></div>
-     <p class="muted">Tallenna ensin luonnokseksi. Julkaise erikseen, kun sisältö on valmis.</p><button id="savePost" type="submit" class="pink wide">Tallenna luonnos</button><button id="clearPost" class="outline wide" type="button">Uusi luonnos</button>
+     <label><span data-en="Type">Tyyppi</span><select id="postKind"><option value="campaign" data-en="Campaign">Kampanja</option><option value="news" data-en="News">Uutinen</option></select></label>
+     <label><span data-en="Title">Otsikko</span><input id="postTitle" maxlength="120" required></label>
+     <label><span data-en="Content">Sisältö</span><textarea id="postBody" maxlength="4000" rows="5" required></textarea></label>
+     <div class="date-row"><label><span data-en="Starts (optional)">Alkaa (valinnainen)</span><input id="postStart" placeholder="pp.kk.vvvv" data-en-placeholder="dd.mm.yyyy" inputmode="numeric"></label><label><span data-en="Last day (optional)">Viimeinen päivä (valinnainen)</span><input id="postEnd" placeholder="pp.kk.vvvv" data-en-placeholder="dd.mm.yyyy" inputmode="numeric"></label></div>
+     <p class="muted" data-en="Save as a draft first. Publish separately when the content is ready.">Tallenna ensin luonnokseksi. Julkaise erikseen, kun sisältö on valmis.</p><button id="savePost" type="submit" class="pink wide" data-en="Save draft">Tallenna luonnos</button><button id="clearPost" class="outline wide" type="button" data-en="New draft">Uusi luonnos</button>
     </form>
    </div>
-   <div class="panel"><h2>Julkaisut</h2><div id="adminPosts"></div></div>
-   <div class="panel"><h2>Työntekijöiden PIN-koodit ja oikeudet</h2><p>Valitse leimaamisoikeus ja luo henkilökohtainen PIN-koodi. Työntekijä valitsee nimensä ja syöttää PIN-koodin paritetulla tabletilla.</p><div id="employees"></div></div>
+   <div class="panel"><h2 data-en="Posts">Julkaisut</h2><div id="adminPosts"></div></div>
+   <div class="panel"><h2 data-en="Staff PINs and permissions">Työntekijöiden PIN-koodit ja oikeudet</h2><p data-en="Enable stamp permissions and create a personal PIN. Staff select their name and enter their PIN on the paired tablet.">Valitse leimaamisoikeus ja luo henkilökohtainen PIN-koodi. Työntekijä valitsee nimensä ja syöttää PIN-koodin paritetulla tabletilla.</p><div id="employees"></div></div>
   </div>
  </section>
 </main>
-<dialog id="pinDialog" class="pin-dialog" aria-labelledby="pinDialogTitle"><h2 id="pinDialogTitle">Työntekijän PIN-koodi</h2><p id="pinEmployeeName"></p><output id="pinDisplay"></output><p>Toimita koodi henkilökohtaisesti työntekijälle. PIN näytetään vain nyt; uuden PIN-koodin luominen poistaa vanhan käytöstä.</p><button class="pink wide" id="pinDialogClose" type="button">Sulje</button></dialog>
-<nav class="bottom" id="customerNav" aria-label="Clubin päävalikko" hidden>
- <button data-nav="home"><span aria-hidden="true">⌂</span>Etusivu</button><button data-nav="pass"><span aria-hidden="true">✦</span>Leimapassi</button><button data-nav="campaigns"><span aria-hidden="true">◇</span>Edut</button><button data-nav="news"><span aria-hidden="true">▤</span>Uutiset</button><button data-nav="account"><span aria-hidden="true">○</span>Omat tiedot</button>
+<dialog id="pinDialog" class="pin-dialog" aria-labelledby="pinDialogTitle"><h2 id="pinDialogTitle" data-en="Staff PIN">Työntekijän PIN-koodi</h2><p id="pinEmployeeName"></p><output id="pinDisplay"></output><p data-en="Give the PIN privately to the employee. It is only shown now; generating a new PIN disables the old one.">Toimita koodi henkilökohtaisesti työntekijälle. PIN näytetään vain nyt; uuden PIN-koodin luominen poistaa vanhan käytöstä.</p><button class="pink wide" id="pinDialogClose" type="button" data-en="Close">Sulje</button></dialog>
+<nav class="bottom" id="customerNav" aria-label="Clubin päävalikko" data-en-aria="Club main navigation" hidden>
+ <button data-nav="home"><span aria-hidden="true">⌂</span><span class="nav-label" data-en="Home">Etusivu</span></button><button data-nav="pass"><span aria-hidden="true">✦</span><span class="nav-label" data-en="Stamp card">Leimapassi</span></button><button data-nav="campaigns"><span aria-hidden="true">◇</span><span class="nav-label" data-en="Offers">Edut</span></button><button data-nav="news"><span aria-hidden="true">▤</span><span class="nav-label" data-en="News">Uutiset</span></button><button data-nav="account"><span aria-hidden="true">○</span><span class="nav-label" data-en="Account">Omat tiedot</span></button>
 </nav>
-<noscript>SiNG BOX Club tarvitsee JavaScriptin.</noscript>
+<noscript data-en="SiNG BOX Club requires JavaScript.">SiNG BOX Club tarvitsee JavaScriptin.</noscript>
 </body></html>
+
 
