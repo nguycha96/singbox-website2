@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>SiNG BOX | Omat työvuorot</title>
+  <link rel="stylesheet" href="hallinta.css?v=3">
+  <link rel="stylesheet" href="tyovuorot.css?v=1">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script>
+  <script defer src="raportti-config.js"></script>
+  <script defer src="tyovuorot.js?v=1"></script>
+</head>
+<body>
+  <section id="workerLogin" class="login-layout">
+    <div class="login-art">
+      <div class="brand brand-light"><strong>SiNG BOX</strong><small>N O R A E B A N G</small></div>
+      <div class="login-art-content"><span class="pink-line"></span><h2>Omat<br>työvuorot.</h2><p>Ilmoita työvuorotoiveesi ja tarkista julkaistut vuorosi.</p></div>
+    </div>
+    <main class="login-main">
+      <div class="login-card">
+        <span class="eyebrow">Työntekijän näkymä</span>
+        <h1 id="workerLoginTitle">Tervetuloa<span class="accent">.</span></h1>
+        <div class="wf-tabs worker-login-tabs"><button type="button" class="wf-tab selected" id="signInTab">Kirjaudu</button><button type="button" class="wf-tab" id="activateTab">Ota tunnus käyttöön</button></div>
+        <form id="workerLoginForm">
+          <label for="workerEmail">Sähköposti</label>
+          <input id="workerEmail" type="email" autocomplete="username" required maxlength="254">
+          <label for="workerPassword" id="workerPasswordLabel">Salasana</label>
+          <input id="workerPassword" type="password" autocomplete="current-password" maxlength="128" required>
+          <label for="workerCode" id="workerCodeLabel">Kutsukoodi (vain ensimmäisellä kerralla, jos sinulla on jo tunnus)</label>
+          <input id="workerCode" type="text" autocomplete="off" spellcheck="false" maxlength="36" placeholder="Työnantajalta saatu kutsukoodi">
+          <button type="submit" class="primary" id="workerLoginButton">Kirjaudu sisään →</button>
+        </form>
+        <p id="workerLoginError" class="error" role="alert" hidden></p>
+        <p class="wf-muted" id="workerLoginHint">Jos sinulla ei ole vielä tunnusta, pyydä työnantajalta kutsu.</p>
+      </div>
+    </main>
+  </section>
+  <main id="workerApp" hidden class="worker-app">
+    <header class="worker-topbar">
+      <div class="brand"><strong>SiNG BOX</strong><small>TYÖVUOROT</small></div>
+      <div class="wf-actions"><button type="button" class="secondary compact" id="workerPasswordChange">Vaihda salasana</button><button type="button" class="secondary compact" id="workerLogout">Kirjaudu ulos</button></div>
+    </header>
+    <div class="worker-content">
+      <div class="wf-heading worker-heading"><div><h1>Hei, <span id="workerName"></span><span class="accent">!</span></h1><p>Omat julkaistut työvuorosi ja työvuorotoiveesi.</p></div><button type="button" id="workerRefresh" class="secondary compact">↻ Päivitä</button></div>
+      <p class="error" id="workerError" role="alert" hidden></p><p class="notice" id="workerNotice" role="status" hidden></p>
+      <label class="worker-period-label" for="workerPeriod">Työvuorojakso</label><select id="workerPeriod"></select>
+      <section id="workerShifts" class="wf-panel worker-shifts"></section>
+      <section id="workerPreferences" class="wf-panel worker-preferences"></section>
+    </div>
+  </main>
+  <dialog id="workerPasswordDialog" aria-labelledby="workerPasswordTitle">
+    <form id="workerPasswordForm" class="wf-form">
+      <header class="dialog-header"><h2 id="workerPasswordTitle">Vaihda salasana</h2><button class="icon-btn" type="button" id="workerPasswordClose" aria-label="Sulje">×</button></header>
+      <div class="dialog-scroll wf-form-content">
+        <label class="wf-field">Uusi salasana<input id="workerNewPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label>
+        <label class="wf-field">Toista uusi salasana<input id="workerNewPassword2" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label>
+        <p class="error" id="workerPasswordError" hidden role="alert"></p>
+      </div>
+      <footer class="dialog-footer"><div class="dialog-actions"><button id="workerPasswordCancel" type="button" class="secondary">Peruuta</button><button id="workerPasswordSave" type="submit" class="primary">Vaihda salasana</button></div></footer>
+    </form>
+  </dialog>
+</body>
+</html>

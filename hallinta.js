@@ -131,18 +131,19 @@
     finally {if(token===authVersion){setLoading(false);if(current==="devices")renderRows();}}
   }
   function showPage(page){
-    if(page!=="home"&&!pages[page])return;
+    if(page!=="home"&&page!=="workforce"&&!pages[page])return;
     current=page;listFilter="";$("searchBox").value="";message("pageError","");
     $("app").classList.remove("menu-open");$("menuToggle").setAttribute("aria-expanded","false");
     render();window.scrollTo(0,0);
   }
   function render(){
-    const config=pages[current];$("breadTitle").textContent=config?.title||"Yleiskatsaus";
+    const config=pages[current];$("breadTitle").textContent=current==="workforce"?"Työvuorot ja työntekijät":config?.title||"Yleiskatsaus";
     document.querySelectorAll("[data-page]").forEach(b=>{const active=b.dataset.page===current;b.classList.toggle("active",active);if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
-    $("homeView").hidden=current!=="home";$("listView").hidden=current==="home";
+    $("homeView").hidden=current!=="home";$("listView").hidden=current==="home"||current==="workforce";$("workforceView").hidden=current!=="workforce";
     $("revokeAllButton").hidden=current!=="devices"||!(data.devices||[]).length;
     $("revokeAllButton").disabled=loading||revoking||pairingBusy;
     if(current==="home"){renderHome();return;}
+    if(current==="workforce"){window.SingboxWorkforce.open($("workforceView"),rpc);return;}
     $("pageTitle").textContent=config.title;$("pageDescription").textContent=config.desc;
     $("addButton").hidden=!config.add;$("addButton").textContent=config.add?"+ "+config.add.replace(/^Lisää /,"Lisää "):"";
     const filter=$("filterBox");filter.hidden=!config.filter;filter.replaceChildren();
@@ -158,6 +159,7 @@
       ["opening_exceptions","Tulevia poikkeuksia",(data.opening_exceptions||[]).filter(r=>r.exception_date>=nowDate()).length,"Aukioloaikojen muutokset"]
     ]){const b=el("button","metric");b.type="button";b.append(el("span","",label),el("strong","",String(value)),el("small","",sub));b.addEventListener("click",()=>showPage(page));metrics.append(b);}
     const cards=$("overviewCards");cards.replaceChildren();
+    const staffCard=el("button","overview-card");staffCard.type="button";staffCard.append(el("span","overview-icon","▦"),el("strong","","Työvuorot ja työntekijät"),el("p","","Suunnittele työvuorot, julkaise listat ja hallitse työntekijätunnuksia."),el("span","arrow","Avaa →"));staffCard.addEventListener("click",()=>showPage("workforce"));cards.append(staffCard);
     for(const [key,p] of Object.entries(pages)){const b=el("button","overview-card");b.type="button";b.append(el("span","overview-icon",p.icon),el("strong","",p.title),el("p","",p.desc),el("span","arrow","Avaa →"));b.addEventListener("click",()=>showPage(key));cards.append(b);}
   }
   function displayValue(v){return v instanceof Node?v.textContent:String(v??"–");}
@@ -332,7 +334,7 @@
     finally{if(token===authVersion){revoking=false;$("revokeAllButton").disabled=loading||pairingBusy;$("refreshButton").disabled=loading;$("logoutButton").disabled=false;if(current==="devices")renderRows();}}
   }
   function exit(){
-    authVersion++;session=null;data={};edit=null;loading=false;revoking=false;busy(false);setLoading(false);
+    authVersion++;window.SingboxWorkforce?.reset();session=null;data={};edit=null;loading=false;revoking=false;busy(false);setLoading(false);
     pairingControls(false);clearPairing();if($("pairingDialog").open)$("pairingDialog").close();
     if($("editDialog").open)$("editDialog").close();
     $("app").hidden=true;$("loginPanel").hidden=false;$("sessionEmail").textContent="";$("password").value="";
@@ -355,7 +357,7 @@
   $("logoutButton").addEventListener("click",async()=>{if(saving)return;try{if(client)await client.auth.signOut({scope:"local"});}finally{exit();}});
   document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
   $("menuToggle").addEventListener("click",()=>{const open=$("app").classList.toggle("menu-open");$("menuToggle").setAttribute("aria-expanded",String(open));});
-  $("refreshButton").addEventListener("click",async()=>{if(await refresh())notify("Tiedot päivitetty.");});
+  $("refreshButton").addEventListener("click",async()=>{if(current==="workforce"){await window.SingboxWorkforce.refresh();return;}if(await refresh())notify("Tiedot päivitetty.");});
   $("searchBox").addEventListener("input",renderRows);
   $("filterBox").addEventListener("change",()=>{listFilter=$("filterBox").value;renderRows();});
   $("addButton").addEventListener("click",()=>openEdit(null));

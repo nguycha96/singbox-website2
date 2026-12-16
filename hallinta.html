@@ -5,10 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <title>SiNG BOX | Hallinta</title>
-  <link rel="stylesheet" href="hallinta.css">
+  <link rel="stylesheet" href="hallinta.css?v=3">
+  <link rel="stylesheet" href="tyovuorot.css?v=1">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script>
   <script defer src="raportti-config.js"></script>
-  <script defer src="hallinta.js"></script>
+  <script defer src="hallinta-tyovuorot.js?v=1"></script>
+  <script defer src="hallinta.js?v=3"></script>
 </head>
 <body>
   <section id="loginPanel" class="login-layout">
@@ -47,6 +49,8 @@
         <button type="button" class="nav-link" data-page="opening_hours"><span class="nav-icon">◷</span> Aukioloajat</button>
         <button type="button" class="nav-link" data-page="opening_exceptions"><span class="nav-icon">▦</span> Poikkeusaukiolot</button>
         <button type="button" class="nav-link" data-page="devices"><span class="nav-icon">▣</span> Laitteet</button>
+        <div class="nav-caption">Henkilöstö</div>
+        <button type="button" class="nav-link" data-page="workforce"><span class="nav-icon">▦</span> Työvuorot ja työntekijät</button>
         <div class="nav-caption">Muut palvelut</div>
         <a class="nav-link" href="raportti.html" target="_blank" rel="noopener"><span class="nav-icon">▥</span> Myyntiraportit <span class="external">↗</span></a>
         <a class="nav-link" href="index.html" target="_blank" rel="noopener"><span class="nav-icon">↗</span> Verkkosivu <span class="external">↗</span></a>
@@ -64,6 +68,7 @@
           <h2 class="section-title">Hallinnan osa-alueet</h2>
           <div id="overviewCards" class="overview-grid"></div>
         </section>
+        <section id="workforceView" hidden></section>
         <section id="listView" hidden>
           <div class="page-heading">
             <div><h1 id="pageTitle"></h1><p id="pageDescription"></p></div>

@@ -1,0 +1,138 @@
+(() => {
+ "use strict";
+ const $=id=>document.getElementById(id);
+ const E=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
+ const kind={prefer:"Toivon vuoroa",available:"Minulle sopii",unavailable:"En voi työskennellä"};
+ const local=v=>v?new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Helsinki",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(v)).replace(" ","T"):"";
+ const date=v=>v?String(v).split("-").reverse().join("."):"–";
+ const deadline=v=>date(local(v).slice(0,10))+" klo "+local(v).slice(11,16);
+ const today=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Helsinki",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+ const plus=(d,n)=>{const x=new Date(d+"T00:00:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
+ const weekday=d=>new Intl.DateTimeFormat("fi-FI",{weekday:"long",timeZone:"UTC"}).format(new Date(d+"T00:00:00Z"));
+ const number=v=>new Intl.NumberFormat("fi-FI",{maximumFractionDigits:2}).format(v);
+ let client=null,session=null,info=null,current="",mode="login",saving=false,authVersion=0,rows=[],passwordBusy=false;
+ const msg=(id,t)=>{const n=$(id);n.textContent=t||"";n.hidden=!t;};
+ const config=()=>window.SINGBOX_REPORT_CONFIG||{};
+ function setMode(next){
+   mode=next;const activate=next==="activate";$("signInTab").classList.toggle("selected",!activate);$("activateTab").classList.toggle("selected",activate);
+   $("workerPasswordLabel").textContent=activate?"Valitse salasana (vähintään 10 merkkiä)":"Salasana";
+   $("workerPassword").autocomplete=activate?"new-password":"current-password";$("workerPassword").minLength=activate?10:0;
+   $("workerCode").required=activate;$("workerCodeLabel").textContent=activate?"Työnantajan kutsukoodi":"Kutsukoodi (jos sinulla on jo tunnus ja liität sen ensimmäistä kertaa)";
+   $("workerLoginButton").textContent=activate?"Ota tunnus käyttöön →":"Kirjaudu sisään →";
+   $("workerLoginHint").textContent=activate?"Valitse oma salasana. Kutsu on tarkoitettu vain sille työntekijälle, jolle se luotiin.":"Jos sinulla ei ole vielä tunnusta, pyydä työnantajalta kutsu.";
+ }
+ function getClient(){
+   if(!client){const c=config();if(!window.supabase||!c.supabaseUrl||!c.publishableKey)throw Error("Kirjautumispalvelun lataus epäonnistui.");
+     client=window.supabase.createClient(c.supabaseUrl,c.publishableKey,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});
+     client.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")exit();});
+   }return client;
+ }
+ async function rpc(name,args){const {data,error}=await getClient().rpc(name,args);if(error)throw error;return data;}
+ function hasDirty(){return rows.some(r=>JSON.stringify(r.value())!==JSON.stringify(r.initial));}
+ function confirmDiscard(){return !hasDirty()||window.confirm("Sinulla on tallentamattomia toiveita. Hylätäänkö muutokset?");}
+ function exit(){
+   authVersion++;session=null;info=null;current="";rows=[];saving=false;passwordBusy=false;
+   $("workerApp").hidden=true;$("workerLogin").hidden=false;$("workerPassword").value="";$("workerCode").value="";
+   $("workerShifts").replaceChildren();$("workerPreferences").replaceChildren();$("workerPeriod").replaceChildren();$("workerPeriod").disabled=false;$("workerName").textContent="";
+   msg("workerError","");msg("workerNotice","");closePassword();
+ }
+ async function login(e){
+   e.preventDefault();msg("workerLoginError","");const button=$("workerLoginButton");button.disabled=true;
+   const email=$("workerEmail").value.trim().toLowerCase(),password=$("workerPassword").value,code=$("workerCode").value.trim().toLowerCase();
+   try{
+     if(mode==="activate"){
+       button.textContent="Aktivoidaan…";
+       const c=config();const r=await fetch(c.supabaseUrl+"/functions/v1/singbox-worker-activate",{method:"POST",headers:{"Content-Type":"application/json","apikey":c.publishableKey},body:JSON.stringify({email,password,code}),cache:"no-store"});
+       const d=await r.json();if(!r.ok||!d.ok){if(d.existing_account)setMode("login");throw Error(d.error||"Aktivointi ei onnistunut.");}
+       setMode("login");
+     }
+     button.textContent="Kirjaudutaan…";const {data:auth,error}=await getClient().auth.signInWithPassword({email,password});if(error)throw error;
+     session=auth.session;if(!session)throw Error("Kirjautuminen ei onnistunut.");authVersion++;
+     try{info=await rpc("singbox_workforce_employee_view");}
+     catch(err){if(!code)throw err;await rpc("singbox_workforce_claim",{p_code:code});info=await rpc("singbox_workforce_employee_view");}
+     if(!info?.employee)throw Error("Työntekijätietoja ei löydy.");
+     $("workerPassword").value="";$("workerCode").value="";$("workerName").textContent=info.employee.name;
+     $("workerLogin").hidden=true;$("workerApp").hidden=false;render();
+   }catch(err){
+     const t=err.message||"Kirjautuminen epäonnistui.";
+     if(session){try{await client.auth.signOut({scope:"local"});}catch{}exit();$("workerCode").value=code;}
+     msg("workerLoginError",t);
+   }finally{button.disabled=false;button.textContent=mode==="activate"?"Ota tunnus käyttöön →":"Kirjaudu sisään →";}
+ }
+ function selected(){return info?.periods.find(p=>String(p.id)===current);}
+ function render(){
+   const select=$("workerPeriod");select.replaceChildren();
+   if(!selected())current=String((info.periods.filter(p=>p.ends_on>=today()).sort((a,b)=>a.starts_on.localeCompare(b.starts_on))[0]||info.periods[0])?.id||"");
+   if(!info.periods.length)select.append(new Option("Ei vielä työvuorojaksoja",""));
+   for(const p of info.periods)select.append(new Option(date(p.starts_on)+" – "+date(p.ends_on),String(p.id)));
+   select.value=current;renderPeriod();
+ }
+ function renderPeriod(){
+   rows=[];const a=$("workerShifts"),b=$("workerPreferences");a.replaceChildren();b.replaceChildren();const p=selected();
+   if(!p){a.append(E("h2","","Omat työvuorot"),E("p","wf-muted","Työvuorojaksoja ei ole vielä luotu."));return;}
+   const s=info.shifts.filter(x=>String(x.period_id)===current);
+   const sh=E("div","wf-section-head");sh.append(E("h2","","Omat julkaistut työvuorot"));
+   if(p.published_at)sh.append(E("span","wf-chip available","Julkaistu"));
+   else sh.append(E("span","wf-chip prefer","Odottaa julkaisua"));a.append(sh);
+   if(!p.published_at)a.append(E("p","wf-muted","Työvuorolista näkyy täällä, kun työnantaja on julkaissut sen."));
+   else{
+     a.append(E("p","wf-muted",s.length+" vuoroa · "+number(s.reduce((n,x)=>n+(Date.parse(x.ends_at)-Date.parse(x.starts_at))/3600000,0))+" h · päivitetty "+deadline(p.published_at)));
+     if(!s.length)a.append(E("p","wf-muted","Sinulle ei ole suunniteltu vuoroja tällä jaksolla."));
+     for(const x of s){
+       const start=local(x.starts_at),end=local(x.ends_at),r=E("div","worker-shift-row"),left=E("div"),right=E("div","worker-shift-time");
+       left.append(E("strong","",weekday(start.slice(0,10))+" "+date(start.slice(0,10))));if(x.label)left.append(E("p","wf-muted",x.label));if(x.note)left.append(E("p","worker-note",x.note));
+       right.append(E("strong","",start.slice(11,16)+"–"+end.slice(11,16)+(start.slice(0,10)!==end.slice(0,10)?" (+1 pv)":"")),E("small","wf-muted",number((Date.parse(x.ends_at)-Date.parse(x.starts_at))/3600000)+" h"));
+       r.append(left,right);a.append(r);
+     }
+   }
+   const open=!p.published_at&&Date.parse(p.preference_deadline)>Date.now();
+   const h=E("div","wf-section-head");h.append(E("h2","","Työvuorotoiveet"),E("span","wf-chip "+(open?"available":"off"),open?"Ilmoittautuminen auki":"Ilmoittautuminen päättynyt"));b.append(h,E("p","wf-muted","Määräaika: "+deadline(p.preference_deadline)));
+   if(open)b.append(E("p","wf-muted","Valitse päivät ja mahdolliset kellonajat. Voit jättää muut päivät tyhjiksi. Työnantaja näkee toiveesi, mutta muut työntekijät eivät. Älä kirjoita arkaluonteisia henkilökohtaisia tietoja."));
+   else b.append(E("p","wf-muted","Voit katsoa aiemmin ilmoittamasi toiveet."));
+   const list=E("div","worker-pref-list");
+   for(let d=p.starts_on,n=0;d<=p.ends_on&&n<42;d=plus(d,1),n++){
+     const old=info.preferences.find(x=>String(x.period_id)===current&&x.pref_date===d);
+     const row=E("div","worker-pref-row"),day=E("div","worker-pref-day"),fields=E("div","worker-pref-fields");
+     day.append(E("strong","",weekday(d)),E("small","wf-muted",date(d)));
+     const select=E("select");select.setAttribute("aria-label","Toive "+date(d));select.append(new Option("Ei toivetta",""));for(const [v,t] of Object.entries(kind))select.append(new Option(t,v));select.value=old?.kind||"";
+     const from=E("input"),until=E("input");from.type="time";until.type="time";from.value=old?.from_time?.slice(0,5)||"";until.value=old?.until_time?.slice(0,5)||"";
+     const note=E("input");note.type="text";note.placeholder="Lisätieto (valinnainen)";note.maxLength=500;note.value=old?.note||"";
+     const makeLabel=(t,input)=>{const l=E("label","wf-field");l.append(E("span","",t),input);return l;};
+     fields.append(makeLabel("Toive",select),makeLabel("Alkaen",from),makeLabel("Asti",until),makeLabel("Lisätieto",note));
+     row.append(day,fields);list.append(row);
+     const value=()=>({date:d,kind:select.value||null,from:select.value?from.value||null:null,until:select.value?until.value||null:null,note:select.value?note.value.trim()||null:null});
+     const initial=value();const set=()=>{select.disabled=!open||saving;from.disabled=until.disabled=note.disabled=!open||saving||!select.value;row.classList.toggle("changed",JSON.stringify(value())!==JSON.stringify(initial));};
+     select.addEventListener("change",()=>{if(!select.value){from.value="";until.value="";note.value="";}set();});
+     for(const i of [from,until,note])i.addEventListener("input",set);
+     rows.push({value,initial,set});set();
+   }
+   b.append(list);
+   if(open){const footer=E("div","worker-savebar"),save=E("button","primary","Tallenna kaikki toiveet");save.type="button";save.id="saveWorkerPrefs";save.addEventListener("click",()=>savePreferences(p,save));footer.append(E("span","wf-muted","Muutokset tallentuvat vasta painamalla Tallenna."),save);b.append(footer);}
+ }
+ async function savePreferences(p,button){
+   if(saving)return;const changed=rows.filter(r=>JSON.stringify(r.value())!==JSON.stringify(r.initial)).map(r=>r.value());
+   if(!changed.length){msg("workerNotice","Ei uusia muutoksia tallennettavaksi.");return;}
+   msg("workerError","");msg("workerNotice","");saving=true;$("workerPeriod").disabled=true;rows.forEach(r=>r.set());button.disabled=true;button.textContent="Tallennetaan…";const token=authVersion;
+   try{await rpc("singbox_workforce_preferences_save_batch",{p_period_id:p.id,p_items:changed});if(token!==authVersion)return;info=await rpc("singbox_workforce_employee_view");if(token!==authVersion)return;saving=false;render();msg("workerNotice","Työvuorotoiveet tallennettu.");}
+   catch(e){if(token===authVersion)msg("workerError",e.message||"Tallennus epäonnistui.");}
+   finally{if(token===authVersion){saving=false;$("workerPeriod").disabled=false;rows.forEach(r=>r.set());button.disabled=false;button.textContent="Tallenna kaikki toiveet";}}
+ }
+ async function refresh(){if(saving||!confirmDiscard())return;const token=authVersion;try{const next=await rpc("singbox_workforce_employee_view");if(token!==authVersion)return;info=next;render();msg("workerError","");msg("workerNotice","Tiedot päivitetty.");}catch(e){if(token===authVersion)msg("workerError",e.message);}}
+ function closePassword(){if(passwordBusy)return;if($("workerPasswordDialog").open)$("workerPasswordDialog").close();$("workerNewPassword").value="";$("workerNewPassword2").value="";msg("workerPasswordError","");}
+ $("signInTab").addEventListener("click",()=>setMode("login"));$("activateTab").addEventListener("click",()=>setMode("activate"));
+ $("workerLoginForm").addEventListener("submit",login);
+ $("workerPeriod").addEventListener("change",()=>{if(!confirmDiscard()){$("workerPeriod").value=current;return;}current=$("workerPeriod").value;msg("workerNotice","");msg("workerError","");renderPeriod();});
+ $("workerRefresh").addEventListener("click",refresh);
+ $("workerLogout").addEventListener("click",async()=>{if(saving||!confirmDiscard())return;try{await getClient().auth.signOut({scope:"local"});}finally{exit();}});
+ $("workerPasswordChange").addEventListener("click",()=>{$("workerPasswordDialog").showModal();});
+ $("workerPasswordClose").addEventListener("click",closePassword);$("workerPasswordCancel").addEventListener("click",closePassword);
+ $("workerPasswordDialog").addEventListener("cancel",e=>{e.preventDefault();closePassword();});
+ $("workerPasswordForm").addEventListener("submit",async e=>{e.preventDefault();const p=$("workerNewPassword").value;if(p!==$("workerNewPassword2").value){msg("workerPasswordError","Salasanat eivät täsmää.");return;}
+   passwordBusy=true;$("workerPasswordSave").disabled=true;
+   try{const {error}=await getClient().auth.updateUser({password:p});if(error)throw error;passwordBusy=false;closePassword();msg("workerNotice","Salasana vaihdettu.");}
+   catch(err){msg("workerPasswordError",err.message);}
+   finally{passwordBusy=false;$("workerPasswordSave").disabled=false;}
+ });
+ window.addEventListener("beforeunload",e=>{if(session&&hasDirty()){e.preventDefault();e.returnValue="";}});
+ setMode("login");
+})();
