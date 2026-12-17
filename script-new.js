@@ -613,7 +613,7 @@ const translations = {
         "club.offers.text": "Find SiNG BOX campaigns, special offers and member benefits.",
         "club.news.title": "News &amp; events",
         "club.news.text": "Stay up to date with events, new products and the latest from SiNG BOX.",
-        "club.open": "Open Club",
+        "club.open": "Download app",
         "club.iphone.caption": "iPhone · Home",
         "club.android.caption": "Android · Stamp card",
         "club.preview": "Illustrations of the app screens.",
@@ -625,7 +625,7 @@ const translations = {
         "club.android.1": "Open SiNG BOX Club in Chrome.",
         "club.android.2": "Tap the three-dot menu and select Install and create shortcut, Add to Home screen or Install app.",
         "club.android.3": "Confirm Install. Club appears on your home screen.",
-        "club.install.button": "Open Club on your phone",
+        "club.install.button": "Download app",
         "nav.about": "About Us",
         "nav.contact": "Contact",
 
@@ -917,7 +917,7 @@ const translations = {
         "club.offers.text": "Löydä SiNG BOXin ajankohtaiset kampanjat, tarjoukset ja jäsenedut.",
         "club.news.title": "Uutiset ja tapahtumat",
         "club.news.text": "Pysy ajan tasalla tapahtumista, uutuuksista ja SiNG BOXin kuulumisista.",
-        "club.open": "Avaa Club",
+        "club.open": "Lataa sovellus",
         "club.iphone.caption": "iPhone · Etusivu",
         "club.android.caption": "Android · Leimapassi",
         "club.preview": "Havainnekuvat sovelluksen näkymistä.",
@@ -929,7 +929,7 @@ const translations = {
         "club.android.1": "Avaa SiNG BOX Club Chromella.",
         "club.android.2": "Paina kolmea pistettä ja valitse Asenna ja luo pikakuvake, Lisää aloitusnäyttöön tai Asenna sovellus.",
         "club.android.3": "Vahvista Asenna. Club ilmestyy aloitusnäyttöösi.",
-        "club.install.button": "Avaa Club puhelimellasi",
+        "club.install.button": "Lataa sovellus",
         "nav.about": "Meistä",
         "nav.contact": "Yhteystiedot",
 
@@ -1279,7 +1279,7 @@ function setLanguage(language) {
         if (image && image.getAttribute("src") !== source) image.setAttribute("src", source);
     });
     document.querySelectorAll("[data-club-link]").forEach(link => {
-        link.setAttribute("href", "club/?lang=" + language);
+        link.setAttribute("href", "club/?view=register&lang=" + language);
     });
 
 

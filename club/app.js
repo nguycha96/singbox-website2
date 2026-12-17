@@ -2,8 +2,9 @@
  "use strict";
  const $=id=>document.getElementById(id);
  const pages=["home","pass","campaigns","news","account","staff"];
- const staffEntry=new URLSearchParams(location.search).get("view")==="staff";
- let page=staffEntry?"staff":"home",supa=null,session=null,role=null,registrationOpen=false,installEvent=null,posts=[],adminPosts=[],employees=[],generation=0,adminLoading=false,pinAvailable=false;
+ const entryView=new URLSearchParams(location.search).get("view");
+ const staffEntry=entryView==="staff",registerEntry=entryView==="register";
+ let page=staffEntry?"staff":registerEntry?"account":"home",supa=null,session=null,role=null,registrationOpen=false,installEvent=null,posts=[],adminPosts=[],employees=[],generation=0,adminLoading=false,pinAvailable=false;
  let pendingPass=false,testStamps=0,testLoaded=false,activeTestCode=null,testDeadline=0,testBusy=false,testPollBusy=false;
  const english = {
   "Tähän toimintoon ei ole käyttöoikeutta tai jäsenrekisteröinti on suljettu.": "You do not have permission for this action, or membership registration is closed.",
@@ -19,6 +20,8 @@
   "Vain testileimoja, ei oikeita kanta-asiakasetuja.": "Test stamps only, no real loyalty benefits.",
   "Seuraa leimakertymääsi omasta leimapassistasi.": "Keep track of your stamps in your stamp card.",
   "Kirjaudu nykyisellä työntekijä- tai ylläpitäjätunnuksellasi.": "Sign in with your existing staff or administrator account.",
+  "Luo Club-tunnus": "Create a Club account",
+  "Kirjaudu Clubiin": "Sign in to Club",
   "Rekisteröidy sähköpostilla ja vahvista osoitteesi.": "Register with your email and confirm the address.",
   "Asiakasrekisteröityminen avataan myöhemmin. Jo olemassa olevilla tunnuksilla voi kirjautua.": "Customer registration will open later. Existing account holders can sign in.",
   "Ylläpitäjä": "Administrator",
@@ -148,6 +151,11 @@
  function updateAccount(){
    const member=!!role?.member;paintPass();
    $("registrationInfo").textContent=staffEntry?tr("Kirjaudu nykyisellä työntekijä- tai ylläpitäjätunnuksellasi."):registrationOpen?tr("Rekisteröidy sähköpostilla ja vahvista osoitteesi."):tr("Asiakasrekisteröityminen avataan myöhemmin. Jo olemassa olevilla tunnuksilla voi kirjautua.");
+   $("guestTitle").textContent=tr(registerEntry?"Luo Club-tunnus":"Kirjaudu Clubiin");
+   const registerFirst=registerEntry&&registrationOpen&&!session;
+   $("registerBtn").classList.toggle("pink",registerFirst);$("registerBtn").classList.toggle("outline",!registerFirst);
+   $("loginBtn").classList.toggle("pink",!registerFirst);$("loginBtn").classList.toggle("outline",registerFirst);
+   $("registerBtn").type=registerFirst?"submit":"button";$("loginBtn").type=registerFirst?"button":"submit";
    $("registerBtn").hidden=staffEntry||!registrationOpen;$("guestPanel").hidden=!!session;$("accountPanel").hidden=!session;
    $("accountEmail").textContent=session?.user?.email||"";
    $("accountStatus").textContent=staffEntry?(role?.admin?tr("Ylläpitäjä"):role?.employee?tr("Työntekijä"):tr("Ei Clubin käyttöoikeutta")):(member?tr("Clubin jäsen"):isTestUser()?tr("Testitunnus"):tr("Ei vielä Club-jäsenyyttä"));
@@ -329,6 +337,7 @@
    $("staffAccount").hidden=!staffEntry;$("staffBack").hidden=!staffEntry;$("installInfo").hidden=staffEntry;
    if(staffEntry){document.body.classList.add("staff-mode");$("brandLink").href="?view=staff";$("brandSubtitle").textContent=tr("CLUB YLLÄPITO");}
    document.querySelectorAll("[data-nav]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.nav)));
+   if(registerEntry)$("authForm").insertBefore($("registerBtn"),$("loginBtn"));
    nav(page);renderPosts();updateAccount();
    // Keep the download action visible in browsers even without a native install prompt (e.g. Safari).
    const standalone=()=>window.matchMedia?.("(display-mode: standalone)").matches||navigator.standalone===true;
@@ -351,8 +360,9 @@
    const cfg=window.SINGBOX_REPORT_CONFIG;
    if(!window.supabase?.createClient||!cfg){tell("Clubin yhteyttä ei saatu avattua. Päivitä sivu.","error");return;}
    supa=window.supabase.createClient(cfg.supabaseUrl,cfg.publishableKey,{auth:{storageKey:staffEntry?"singbox-club-staff-v2":"singbox-club-customer-v2",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-   $("authForm").addEventListener("submit",e=>{e.preventDefault();auth("login");});
-   $("registerBtn").addEventListener("click",()=>auth("register"));
+   $("authForm").addEventListener("submit",e=>{e.preventDefault();auth($("registerBtn").type==="submit"?"register":"login");});
+   $("registerBtn").addEventListener("click",()=>{if($("registerBtn").type==="button")auth("register");});
+   $("loginBtn").addEventListener("click",()=>{if($("loginBtn").type==="button")auth("login");});
    $("joinBtn").addEventListener("click",async()=>{try{await rpc("join");await updateSession(session);tell("Club-jäsenyys aktivoitu.","success");}catch(e){tell(explain(e),"error");}});
    $("pinDialogClose").addEventListener("click",clearPinDialog);
    $("pinDialog").addEventListener("close",()=>{$("pinDisplay").textContent="";$("pinEmployeeName").textContent="";});
