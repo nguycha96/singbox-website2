@@ -91,8 +91,8 @@ a:focus-visible,button:focus-visible {outline:2px solid #f2cb89!important;outlin
 .campaign-item strong {color:var(--magic-gold);}
 .full-menu-heading {margin-bottom:24px;}
 .full-menu-heading h2 {color:var(--magic-cream);letter-spacing:-.035em;}
-.menu-category {padding:clamp(20px,2.5vw,30px);border:1px solid var(--magic-line);border-radius:12px;background:linear-gradient(155deg,#0b2a1e,#051811 80%);box-shadow:0 12px 30px #0003;scroll-margin-top:calc(var(--header-height) + 22px);}
-.menu-category h3 {font-size:clamp(1.75rem,2.4vw,2.25rem);color:var(--magic-cream);line-height:1.07;letter-spacing:-.01em;overflow-wrap:anywhere;}
+.menu-category {container-type:inline-size;padding:clamp(20px,2.5vw,30px);border:1px solid var(--magic-line);border-radius:12px;background:linear-gradient(155deg,#0b2a1e,#051811 80%);box-shadow:0 12px 30px #0003;scroll-margin-top:calc(var(--header-height) + 22px);}
+.menu-category h3 {font-size:1.55rem;font-size:clamp(1.15rem,9cqi,2.1rem);color:var(--magic-cream);line-height:1.07;letter-spacing:-.01em;overflow-wrap:normal;word-break:normal;hyphens:none;text-wrap:balance;}
 .menu-category h3::after {background:linear-gradient(90deg,var(--magic-pink),#e0bc78);box-shadow:0 0 9px #ff008c55;}
 .menu-item {font-size:.93rem;line-height:1.5;color:#f0eadd;border-color:#e0bc781c;padding:12px 0;gap:12px;}
 .menu-item strong {color:var(--magic-gold);font-variant-numeric:tabular-nums;}

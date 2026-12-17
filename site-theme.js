@@ -15,7 +15,7 @@
         }
     }
     if(page !== 'home' && design === 'magic') {
-        css('style-magic-pages.css?v=3');
+        css('style-magic-pages.css?v=4');
         script('magic-pages.js?v=1');
     }
     // Preserve comparison modes when following local public-page links.
