@@ -1,7 +1,7 @@
 /* SiNG BOX | Magic preview. No dependencies or network calls. */
 (() => {
     'use strict';
-    if (new URLSearchParams(location.search).get('design') !== 'magic') return;
+    if (document.documentElement.dataset.sbDesign !== 'magic') return;
     const run = () => {
         const reduced = matchMedia('(prefers-reduced-motion: reduce)');
         const hero = document.querySelector('.hero');
@@ -113,6 +113,43 @@
             reduced.addEventListener?.('change',state);
             resize();state();
         }
+        // Light sweeps travel along the seams between chapters as the visitor scrolls.
+        // This is decorative and never hides the section content or intercepts clicks.
+        const sceneNodes = [...document.querySelectorAll('main > section:not(.hero)')];
+        const header = document.querySelector('.site-header');
+        const progress = document.createElement('div');
+        progress.className = 'magic-scroll-progress';progress.setAttribute('aria-hidden','true');
+        if(header)header.appendChild(progress);
+        const scenes = sceneNodes.map(section=>{
+            section.classList.add('magic-scene');
+            const seam=document.createElement('div');
+            seam.className='magic-scene-seam';seam.setAttribute('aria-hidden','true');
+            section.prepend(seam);
+            return {section,seam};
+        });
+        let sceneFrame=0;
+        function updateScenes(){
+            sceneFrame=0;
+            const y=window.scrollY, vh=window.innerHeight;
+            const max=document.documentElement.scrollHeight-vh;
+            progress.style.setProperty('--reading-progress',max>0?Math.max(0,Math.min(1,y/max)):0);
+            if(reduced.matches)return;
+            scenes.forEach(({section,seam})=>{
+                const top=section.getBoundingClientRect().top;
+                if(top < -150 || top > vh+150){seam.style.setProperty('--seam-strength','0');return;}
+                const p=Math.max(0,Math.min(1,(vh-top)/(vh*.95)));
+                const strength=Math.sin(Math.PI*p);
+                seam.style.setProperty('--seam-x',(p*120-10).toFixed(1)+'%');
+                seam.style.setProperty('--seam-strength',strength.toFixed(3));
+            });
+        }
+        const sceneSchedule=()=>{if(!sceneFrame)sceneFrame=requestAnimationFrame(updateScenes);};
+        window.addEventListener('scroll',sceneSchedule,{passive:true});
+        window.addEventListener('resize',sceneSchedule,{passive:true});
+        window.addEventListener('load',sceneSchedule,{once:true});
+        reduced.addEventListener?.('change',sceneSchedule);
+        if('ResizeObserver' in window)new ResizeObserver(sceneSchedule).observe(document.querySelector('main'));
+        sceneSchedule();
         // Enhance the existing live room cards. No duplicate data source:
         // the website can replace these cards with active rooms from Supabase.
         const grid=document.querySelector('#rooms .room-grid');

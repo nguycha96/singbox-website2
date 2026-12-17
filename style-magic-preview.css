@@ -107,3 +107,63 @@
     .magic-stage-photo { transform:none; }
     .magic-ribbon { display:none; }
 }
+/* Magic 2 — scroll-reactive chapter transitions and a more compact gallery. */
+.magic-scene {position:relative;}
+.magic-scene-seam {
+    --seam-x:50%;--seam-strength:0;
+    position:absolute;z-index:5;pointer-events:none;top:0;left:0;right:0;height:2px;
+    background:linear-gradient(90deg,transparent 0%,rgba(224,188,120,.32) 20%,rgba(224,188,120,.32) 80%,transparent);
+}
+.magic-scene-seam::before {
+    content:"";position:absolute;inset:-25px 0 -25px;
+    background:radial-gradient(ellipse 20% 65% at var(--seam-x) 50%,rgba(255,60,155,.32),rgba(224,188,120,.1) 35%,transparent 75%);
+    opacity:var(--seam-strength);
+}
+.magic-scene-seam::after {
+    content:"";position:absolute;inset:-1px 0;
+    background:radial-gradient(ellipse 20% 100% at var(--seam-x) 50%,#ffe4b2 0%,#ff4aab 24%,#dfb97588 49%,transparent 100%);
+    opacity:var(--seam-strength);filter:drop-shadow(0 0 7px #ff42a4);
+}
+.magic-scroll-progress {
+    --reading-progress:0;position:absolute;bottom:-1px;left:0;right:0;height:2px;pointer-events:none;
+    background:linear-gradient(90deg,#d9b677,#ff369d);
+    transform:scaleX(var(--reading-progress));transform-origin:left center;
+    box-shadow:0 0 9px #ff389f60;z-index:1000;
+}
+.room-selection {padding-top:clamp(48px,5vw,80px);padding-bottom:clamp(60px,6vw,95px);}
+.room-selection-heading {margin-bottom:clamp(22px,2.4vw,36px);}
+.magic-stage {min-height:360px;aspect-ratio:2.48;max-height:57svh;}
+.magic-room-controls > .room-card {height:clamp(100px,10vw,138px);}
+.magic-stage-copy {padding:clamp(24px,3.8vw,52px);}
+.magic-stage-link {min-height:48px;}
+@media (max-width:950px){
+    .magic-stage {min-height:350px;aspect-ratio:1.75;max-height:none;}
+}
+@media (max-width:650px){
+    .hero.magic-hero {min-height:max(590px,100svh);}
+    .hero.magic-hero .hero-content {padding-inline:6%;padding-bottom:64px;}
+    .hero.magic-hero h1 {font-size:clamp(2.85rem,11.3vw,4.6rem);}
+    .hero.magic-hero .hero-tags {max-width:35ch;line-height:1.7;}
+    .hero.magic-hero .pink-button {min-width:210px;min-height:52px;}
+    .room-selection {padding:48px 4% 54px;}
+    .room-selection-heading {margin-bottom:24px;padding-inline:3%;}
+    .magic-stage {min-height:325px;aspect-ratio:1.05;border-radius:12px;margin-bottom:12px;}
+    .magic-stage-copy {padding:20px;}
+    .magic-stage-name {font-size:clamp(3.1rem,12vw,4.4rem);}
+    .magic-room-controls {flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding:3px 2px 6px;scrollbar-width:thin;scroll-snap-type:x proximity;}
+    .magic-room-controls > .room-card {flex:1 0 30%;height:96px;scroll-snap-align:start;}
+    .magic-room-controls .room-info h3 {font-size:1.3rem;overflow-wrap:anywhere;}
+    .magic-room-controls .room-info {padding:9px 7px;}
+    .magic-room-controls .is-selected::after {right:8px;top:8px;}
+    .magic-stage-link {min-height:46px;}
+    .magic-room-meta {font-size:.84rem;}
+    .club-intro,.club-feature p {line-height:1.65;}
+    .club-phone-image {max-width:205px;}
+    .club-install-action .outline-button,.club-open {min-height:48px;}
+    .contact-section .contact-value {min-width:0;overflow-wrap:anywhere;}
+    .magic-scene-seam::before {inset:-15px 0;}
+}
+@media(prefers-reduced-motion:reduce){
+    .magic-scene-seam::before,.magic-scene-seam::after {display:none;}
+    .magic-scroll-progress {box-shadow:none;}
+}
