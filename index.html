@@ -37,11 +37,21 @@
     <link rel="stylesheet" href="style-new.css?v=club1">
     <!-- Optional visual-only preview; the normal site is unchanged. -->
     <script>
-        if (new URLSearchParams(location.search).get("design") === "cinema") {
+        const design = new URLSearchParams(location.search).get("design");
+        if (design === "cinema" || design === "magic") {
             const sheet = document.createElement("link");
             sheet.rel = "stylesheet";
             sheet.href = "style-cinema-preview.css?v=1";
             document.head.appendChild(sheet);
+            if (design === "magic") {
+                const magic = document.createElement("link");
+                magic.rel = "stylesheet";
+                magic.href = "style-magic-preview.css?v=1";
+                document.head.appendChild(magic);
+                const effects = document.createElement("script");
+                effects.src = "magic-preview.js?v=1";
+                document.head.appendChild(effects);
+            }
         }
     </script>
 </head>
