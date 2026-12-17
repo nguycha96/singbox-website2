@@ -22,7 +22,7 @@
     >
 
     <link rel="stylesheet" href="booking.css">
-    <link rel="stylesheet" href="booking-checkout.css?v=1">
+    <link rel="stylesheet" href="booking-checkout.css?v=2">
     <script src="site-theme.js?v=2" data-page="booking"></script>
 </head>
 
@@ -400,6 +400,12 @@
                         <div class="checkout-payment">
                             <h4 data-checkout="paymentTitle"></h4>
                             <p data-checkout="paymentHelp"></p>
+                            <div class="checkout-gift" id="checkout-gift">
+                                <label for="checkout-gift-code" data-checkout="giftLabel">Lahjakortti</label>
+                                <div class="checkout-gift-row"><input id="checkout-gift-code" type="text" maxlength="60" placeholder="SB-XXXXXX-XXXXXX-XXXXXX-XXXXXX" autocomplete="off" spellcheck="false"><button class="checkout-secondary" id="checkout-gift-apply" type="button" data-checkout="giftApply">Käytä</button></div>
+                                <p id="checkout-gift-feedback" class="checkout-gift-feedback" role="status" hidden></p>
+                                <button class="checkout-link" id="checkout-gift-remove" type="button" data-checkout="giftRemove" hidden>Poista lahjakortti</button>
+                            </div>
                             <div class="checkout-actions">
                                 <button type="button" class="checkout-primary" id="checkout-success" data-checkout="simulateSuccess"></button>
                                 <button type="button" class="checkout-secondary" id="checkout-failure" data-checkout="simulateFailure"></button>
@@ -429,6 +435,7 @@
                     </dl>
                     <div id="checkout-prices" class="checkout-prices"></div>
                     <div class="checkout-total"><span data-checkout="total"></span><strong id="checkout-total"></strong></div>
+                    <div class="checkout-gift-summary" id="checkout-gift-summary" hidden><div><span data-checkout="giftLabel"></span><strong id="checkout-gift-credit"></strong></div><div><span data-checkout="giftDue"></span><strong id="checkout-gift-due"></strong></div></div>
                 </aside>
             </section>
             <p id="checkout-notice" class="checkout-notice" role="status" hidden></p>
@@ -487,7 +494,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <!-- SiNG BOX booking -->
-<script src="booking.js?v=checkout1"></script>
+<script src="booking.js?v=checkout2"></script>
 
 </body>
 </html>

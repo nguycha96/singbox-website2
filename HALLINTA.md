@@ -43,3 +43,12 @@ Työntekijä ilmoittaa jo päättyneen työvuoron ulkopuolisen lisätyön (päiv
 Tietokantamigraatio add_singbox_extra_work_approval (supabase/lisatyot.sql): yksityinen RLS-suojattu extra_work-taulu, omistajuus- ja ylläpitäjätarkistukset sekä päällekkäisyyden esto työntekijäkohtaisella transaktiolukolla. Päätösten tilamuutokset kirjataan ylläpitäjän muutoslokiin. Ei suoria selainroolien tauluoikeuksia. Hyväksytyt lisätyöt luetaan erillisinä tietueina, ei kopioida työvuoroluonnokseen.
 
 Kalenterin oranssi väri merkitsee sunnuntaita, Suomen kirkollista juhlapäivää, itsenäisyyspäivää tai vapunpäivää. Liikkuvat päivät lasketaan vuosittain. Kyseessä on suunnittelun kalenterimerkintä, ei työehtosopimuksen mukainen palkkalaskelma; aattolisät ja muut tuntikohtaiset korvaukset eivät sisälly merkintään.
+
+
+## Lahjakortit – esikatselu
+
+Hallinta > Lahjakortit: luo euromääräinen tai karaoketunteina määritelty testikortti, kopioi koodi heti ja seuraa saldoa, tilaa ja historiaa. Koko koodi näytetään vain luotaessa; tietokannassa on vain SHA-256-tiiviste ja viimeiset neljä merkkiä. Hallintatoiminnot edellyttävät report_admins-oikeutta. Testikäytössä kortti voidaan mitätöidä syyllä.
+
+Varaussivulla koodi voidaan testata maksuvaiheessa. Onnistuneen maksun simulaatio vähentää testisaldoa tietokantatransaktiossa ja kirjaa tapahtuman. Euromääräisellä kortilla voidaan kattaa osa summasta; tuntikortti kattaa valitut ensimmäiset tunnit. Epäonnistuneen maksun simulaatio ei vähennä saldoa. Toistuva sama lunastuspyyntö on idempotentti. Testikortteja ei voi käyttää oikeaan varaukseen eikä testitapahtuma ole kirjanpitotapahtuma.
+
+Ennen tuotantokäyttöä: todellinen myynnin maksuvahvistus ja kuitti, lahjakortin ehdot ja ALV-/kirjanpitokäsittely, palvelimella laskettava hinta, huoneen varaaminen sekä lahjakortin lunastuksen ja maksun vahvistuksen atominen kytkentä. Testitaulun is_test-rajoitusta ei tule poistaa ilman erillistä tuotantototeutusta. Julkinen testipalvelu on poistettava tai suljettava ennen varsinaista käyttöönottoa.

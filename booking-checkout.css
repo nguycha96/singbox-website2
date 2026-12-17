@@ -60,3 +60,17 @@ body.has-booking-dock { padding-bottom:88px; }
  body.has-booking-dock { padding-bottom:137px; }
  .checkout-notice { bottom:10rem; }
 }
+
+/* Gift card payment preview */
+.checkout-gift {margin:1rem 0;padding:1rem .85rem;border:1px solid var(--gold-soft);border-radius:11px;background:#052e23;}
+.checkout-gift label {display:block;color:var(--cream);font-weight:500;margin-bottom:.6rem;}
+.checkout-gift-row {display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;}
+.checkout-gift-row input {flex:1;min-width:0;width:100%;padding:.8rem;color:var(--cream);background:#001b13;border:1px solid var(--gold-soft);border-radius:7px;letter-spacing:.025em;font:inherit;font-size:.86rem;}
+.checkout-gift-row input:focus-visible {outline:2px solid var(--gold);outline-offset:2px;}
+.checkout-gift-row input:disabled,.checkout-gift button:disabled,.checkout-payment button:disabled {opacity:.55;cursor:not-allowed;}
+.checkout-gift-feedback {font-size:.84rem;margin:.75rem 0 0;}
+.checkout-gift-summary {margin-top:1rem;padding:1rem .85rem;background:#052e23;border:1px solid var(--gold-soft);border-radius:9px;color:var(--cream);}
+.checkout-gift-summary>div {display:flex;justify-content:space-between;align-items:center;gap:.7rem;font-size:.87rem;}
+.checkout-gift-summary>div+div {border-top:1px solid var(--border-light);margin-top:.7rem;padding-top:.7rem;}
+.checkout-gift-summary strong {white-space:nowrap;}
+@media(max-width:450px){.checkout-gift-row input{flex-basis:100%}.checkout-gift-row button{width:100%}}

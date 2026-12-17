@@ -16,7 +16,8 @@
   <script defer src="raportti-config.js"></script>
   <script defer src="tyovuorot-aika.js?v=3"></script>
   <script defer src="hallinta-tyovuorot.js?v=5"></script>
-  <script defer src="hallinta.js?v=3"></script>
+  <script defer src="hallinta-lahjakortit.js?v=1"></script>
+  <script defer src="hallinta.js?v=4"></script>
 </head>
 <body>
   <section id="loginPanel" class="login-layout">
@@ -54,6 +55,7 @@
         <button type="button" class="nav-link" data-page="pricing_rules"><span class="nav-icon">€</span> Huoneiden hinnat</button>
         <button type="button" class="nav-link" data-page="opening_hours"><span class="nav-icon">◷</span> Aukioloajat</button>
         <button type="button" class="nav-link" data-page="opening_exceptions"><span class="nav-icon">▦</span> Poikkeusaukiolot</button>
+        <button type="button" class="nav-link" data-page="gift_cards"><span class="nav-icon">◇</span> Lahjakortit</button>
         <button type="button" class="nav-link" data-page="devices"><span class="nav-icon">▣</span> Laitteet</button>
         <div class="nav-caption">Henkilöstö</div>
         <button type="button" class="nav-link" data-page="workforce"><span class="nav-icon">▦</span> Työvuorot ja työntekijät</button>
@@ -76,6 +78,7 @@
           <div id="overviewCards" class="overview-grid"></div>
         </section>
         <section id="workforceView" hidden></section>
+        <section id="giftCardView" hidden></section>
         <section id="listView" hidden>
           <div class="page-heading">
             <div><h1 id="pageTitle"></h1><p id="pageDescription"></p></div>

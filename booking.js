@@ -869,6 +869,7 @@ function drawCalendar() {
                 "click",
                 () => {
 
+                    if (giftBusy) return;
                     selectedDate =
                         new Date(
                             date
@@ -1890,7 +1891,7 @@ function selectionQuote(roomId, start, hours) {
     return {room, start, hours, requested, prices, end:timeLabel(end), nextDay:end>=1440, startsNextDay:bookingTimeToMinutes(start)>=1440, total: prices.reduce((a,b)=>a+b,0)};
 }
 function selectTime(room,time,button) {
-    if (button.disabled) return;
+    if (button.disabled || giftBusy) return;
     const old = bookingSelection;
     if (old && String(old.roomId)===String(room.id)) {
         const quote=selectionQuote(old.roomId,old.start,old.hours);
@@ -1935,7 +1936,7 @@ function showSelectionNotice() {
     el.hidden=false;
 }
 function adjustDuration(delta) {
-    if(!bookingSelection) return;
+    if(!bookingSelection || giftBusy) return;
     const hours=bookingSelection.hours+delta;
     if(hours<1 || !selectionQuote(bookingSelection.roomId,bookingSelection.start,hours)) return;
     bookingSelection={...bookingSelection,hours};
@@ -2004,6 +2005,7 @@ const checkoutText = {
   selectTitle:"Varausvalintasi.",contactHeading:"Yhteystiedot.",reviewHeading:"Viimeistele varaus.",resultHeading:"Maksun tulos.",
   successTitle:"Onnistunut maksu (esikatselu)",successCopy:"Kun oikea maksupalvelu on käytössä, varaus vahvistetaan palvelimella varmistetun maksun jälkeen. Tässä esikatselussa varausta ei tallennettu eikä maksua veloitettu.",
   failureTitle:"Maksu epäonnistui (esikatselu)",failureCopy:"Varausta ei vahvistettu eikä maksua veloitettu. Voit palata maksuvaiheeseen ja yrittää uudelleen.",
+  giftLabel:"Lahjakortti",giftApply:"Käytä",giftRemove:"Poista lahjakortti",giftDue:"Maksettavaa jäljellä",giftInvalid:"Koodi ei kelpaa, saldo on loppunut tai kortti on vanhentunut.",giftError:"Lahjakorttia ei voitu tarkistaa. Yritä uudelleen.",giftBusy:"Tarkistetaan…",giftApplied:"Testilahjakortti käytössä. Saldo",giftNoBalance:"Kortissa ei ole tähän varaukseen käytettävää saldoa.",giftSuccess:"Simuloitu lahjakorttimaksu onnistui. Testisaldoa jäljellä:",giftFull:"Simuloi lahjakorttimaksu",giftPartial:"Simuloi maksu lahjakortilla ja verkossa",giftFailed:"Maksu ei onnistunut. Testisaldoa ei vähennetty tässä epäonnistumissimulaatiossa.",giftUncertain:"Testilunastuksen tulosta ei voitu vahvistaa. Yritä uudelleen samalla valinnalla.",
   invalidStart:"Tästä ajasta ei ole saatavilla kokonaista tuntia. Valitse toinen aloitusaika.",loading:"Tarkistetaan vapaita aikoja…",availabilityError:"Vapaita aikoja ei voitu tarkistaa. Yritä uudelleen.",dataError:"Varaustietojen lataaminen epäonnistui. Päivitä sivu.",retry:"Yritä uudelleen",closed:"Tälle päivälle ei löytynyt varattavia aikoja.",nextDay:"seuraavana päivänä",hour:"h",unset:"–",testAvailability:"Esikatselukalenteri näyttää myös testivaraukset."
  },
  en: {
@@ -2019,12 +2021,82 @@ const checkoutText = {
   selectTitle:"Your selection.",contactHeading:"Contact details.",reviewHeading:"Complete your booking.",resultHeading:"Payment result.",
   successTitle:"Successful payment (preview)",successCopy:"Once the live payment service is connected, reservations are confirmed after the server verifies the payment. No reservation was saved and nothing was charged in this preview.",
   failureTitle:"Failed payment (preview)",failureCopy:"No reservation was confirmed and nothing was charged. You can return to the payment step and try again.",
+  giftLabel:"Gift card",giftApply:"Apply",giftRemove:"Remove gift card",giftDue:"Remaining to pay",giftInvalid:"The code is invalid, used up or expired.",giftError:"Unable to check the gift card. Try again.",giftBusy:"Checking…",giftApplied:"Test gift card applied. Balance",giftNoBalance:"No usable balance for this booking.",giftSuccess:"Simulated gift card payment succeeded. Remaining test balance:",giftFull:"Simulate gift card payment",giftPartial:"Simulate gift card and online payment",giftFailed:"Payment failed. No test balance was used for this failed simulation.",giftUncertain:"The test redemption could not be verified. Retry the same selection.",
   invalidStart:"A full hour is not available from this time. Choose another start time.",loading:"Checking availability…",availabilityError:"Availability could not be checked. Try again.",dataError:"Booking data could not be loaded. Refresh the page.",retry:"Try again",closed:"No booking times are available on this date.",nextDay:"next day",hour:"h",unset:"–",testAvailability:"The preview calendar also includes test bookings."
  }
 };
 function tr(key) { return checkoutText[currentLanguage][key] || key; }
 const ce = id => document.getElementById(id);
 const money = amount => new Intl.NumberFormat(currentLanguage==="fi"?"fi-FI":"en-GB",{style:"currency",currency:"EUR"}).format(amount);
+let giftApplied=null,giftBusy=false,giftErrorKey="",giftResult=null,giftVersion=0;
+function quoteKey(q){return bookingDateKey(selectedDate)+"|"+q.room.id+"|"+q.start+"|"+q.hours+"|"+q.total;}
+function giftPlan(q,card){
+ if(card.kind==="money"){const units=Math.min(Math.round(q.total*100),card.balance_units);return {units,credit:units/100};}
+ if(card.kind==="hours"){const units=Math.min(q.hours,card.balance_units);return {units,credit:q.prices.slice(0,units).reduce((a,b)=>a+b,0)};}
+ return {units:0,credit:0};
+}
+function giftValue(kind,units){return kind==="money"?money(units/100):units+" h";}
+function clearGift(){giftApplied=null;giftResult=null;giftErrorKey="";giftVersion++;giftBusy=false;ce("checkout-gift-code").value="";}
+function renderGift(q){
+ if(!q){clearGift();ce("checkout-gift-summary").hidden=true;return;}
+ if(giftApplied&&giftApplied.key!==quoteKey(q))clearGift();
+ const g=giftApplied;ce("checkout-gift-summary").hidden=!g;
+ ce("checkout-gift-code").disabled=giftBusy||!!g;
+ ce("checkout-gift-code").placeholder="SB-XXXXXX-XXXXXX-XXXXXX-XXXXXX";
+ ce("checkout-gift-apply").disabled=giftBusy||!!g;
+ ce("checkout-gift-apply").textContent=tr(giftBusy?"giftBusy":"giftApply");
+ ce("checkout-gift-remove").hidden=!g;ce("checkout-gift-remove").disabled=giftBusy;
+ ce("checkout-success").disabled=giftBusy;ce("checkout-failure").disabled=giftBusy;ce("checkout-back-review").disabled=giftBusy;
+ const feedback=ce("checkout-gift-feedback");feedback.hidden=!giftErrorKey&&!g;
+ feedback.textContent=giftErrorKey?tr(giftErrorKey):g?tr("giftApplied")+": "+giftValue(g.kind,g.balance_units)+" · SB-••••-"+g.suffix:"";
+ if(g){ce("checkout-gift-credit").textContent="−"+money(g.credit);ce("checkout-gift-due").textContent=money(Math.max(0,q.total-g.credit));ce("checkout-success").textContent=tr(g.credit+0.001>=q.total?"giftFull":"giftPartial");}
+ if(checkoutStage==="result"&&giftResult&&paymentOutcome==="success"){
+    ce("checkout-result-copy").textContent=tr("giftSuccess")+" "+giftValue(giftResult.kind,giftResult.balance_units)+". "+tr("successCopy");
+ }else if(checkoutStage==="result"&&g&&paymentOutcome==="failure"){
+    ce("checkout-result-copy").textContent=tr("giftFailed")+" "+tr("failureCopy");
+ }
+}
+async function giftCall(body) {
+ const {data,error}=await supabaseClient.functions.invoke("singbox-gift-card-test",{body});
+ if(error)throw error;
+ return data;
+}
+async function applyGift(){
+ if(giftBusy||giftApplied||checkoutStage!=="review")return;
+ const q=bookingSelection&&selectionQuote(bookingSelection.roomId,bookingSelection.start,bookingSelection.hours);
+ if(!q)return;
+ const code=ce("checkout-gift-code").value.trim();
+ if(!code){giftErrorKey="giftInvalid";renderCheckout();return;}
+ const v=++giftVersion;giftBusy=true;giftErrorKey="";renderCheckout();
+ try{
+   const card=await giftCall({action:"quote",code});
+   if(v!==giftVersion||checkoutStage!=="review")return;
+   if(!card?.ok||card.is_test!==true){giftErrorKey="giftInvalid";return;}
+   const plan=giftPlan(q,card);
+   if(plan.units<=0){giftErrorKey="giftNoBalance";return;}
+   giftApplied={...card,...plan,code,key:quoteKey(q),request_id:crypto.randomUUID()};
+   ce("checkout-gift-code").value="";
+ }catch{if(v===giftVersion)giftErrorKey="giftError";}
+ finally{if(v===giftVersion){giftBusy=false;renderCheckout();}}
+}
+async function simulateSuccessfulPayment(){
+ if(giftBusy||checkoutStage!=="review")return;
+ const q=bookingSelection&&selectionQuote(bookingSelection.roomId,bookingSelection.start,bookingSelection.hours);
+ if(!q)return;
+ if(giftApplied){
+   const g=giftApplied,v=++giftVersion;
+   giftBusy=true;giftErrorKey="";renderCheckout();
+   try{
+     const result=await giftCall({action:"consume",code:g.code,units:g.units,request_id:g.request_id});
+     if(v!==giftVersion)return;
+     if(!result?.ok||result.is_test!==true||result.used_units!==g.units){giftErrorKey="giftInvalid";return;}
+     giftResult=result;giftApplied.code=null;
+   }catch{if(v===giftVersion)giftErrorKey="giftUncertain";return;}
+   finally{if(v===giftVersion){giftBusy=false;renderCheckout();}}
+   if(v!==giftVersion||!giftResult)return;
+ }
+ paymentOutcome="success";goCheckout("result");
+}
 function timePlus(start, offset) {
  const n=bookingTimeToMinutes(start)+offset;
  return String(Math.floor(n/60)%24).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
@@ -2041,7 +2113,7 @@ function renderCheckout() {
  ce("checkout-dock").hidden=!showDock;
  document.body.classList.toggle("has-booking-dock",showDock);
  ce("checkout-notice").hidden=true;
- if (!q) return;
+ if (!q) {clearGift();return;}
  ce("checkout-title").textContent=tr({select:"selectTitle",contact:"contactHeading",review:"reviewHeading",result:"resultHeading"}[checkoutStage]);
  const order=["select","contact","review","result"];
  for(const stage of order) {
@@ -2087,6 +2159,7 @@ function renderCheckout() {
    ce("checkout-result-copy").textContent=tr(ok?"successCopy":"failureCopy");
    ce("checkout-retry").hidden=ok;
  }
+ renderGift(q);
 }
 function goCheckout(stage) {
  if(!bookingSelection || !selectionQuote(bookingSelection.roomId,bookingSelection.start,bookingSelection.hours)) {
@@ -2097,7 +2170,7 @@ function goCheckout(stage) {
  ce("checkout-title").focus({preventScroll:true});
 }
 function clearCheckout() {
- bookingSelection=null;checkoutStage="select";paymentOutcome="";
+ bookingSelection=null;checkoutStage="select";paymentOutcome="";clearGift();
  ce("checkout-form").reset();
  syncBookingSelection();
 }
@@ -2120,8 +2193,11 @@ ce("checkout-form").addEventListener("submit",event=>{
  event.preventDefault();
  if(event.currentTarget.reportValidity())goCheckout("review");
 });
-ce("checkout-success").addEventListener("click",()=>{paymentOutcome="success";goCheckout("result");});
-ce("checkout-failure").addEventListener("click",()=>{paymentOutcome="failure";goCheckout("result");});
+ce("checkout-success").addEventListener("click",simulateSuccessfulPayment);
+ce("checkout-gift-apply").addEventListener("click",applyGift);
+ce("checkout-gift-remove").addEventListener("click",()=>{if(!giftBusy){clearGift();renderCheckout();}});
+ce("checkout-gift-code").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();applyGift();}});
+ce("checkout-failure").addEventListener("click",()=>{if(!giftBusy){paymentOutcome="failure";goCheckout("result");}});
 ce("checkout-retry").addEventListener("click",()=>goCheckout("review"));
 ce("checkout-reset").addEventListener("click",()=>{clearCheckout();ce("calendar").scrollIntoView({block:"start"});});
 
