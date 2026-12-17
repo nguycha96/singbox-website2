@@ -1279,7 +1279,7 @@ function setLanguage(language) {
         if (image && image.getAttribute("src") !== source) image.setAttribute("src", source);
     });
     document.querySelectorAll("[data-club-link]").forEach(link => {
-        link.setAttribute("href", "club/?view=register&lang=" + language);
+        link.setAttribute("href", "club/?view=install&lang=" + language);
     });
 
 

@@ -1,10 +1,12 @@
 (() => {
  "use strict";
  const $=id=>document.getElementById(id);
- const pages=["home","pass","campaigns","news","account","staff"];
+ const pages=["home","pass","campaigns","news","account","staff","download"];
  const entryView=new URLSearchParams(location.search).get("view");
- const staffEntry=entryView==="staff",registerEntry=entryView==="register";
- let page=staffEntry?"staff":registerEntry?"account":"home",supa=null,session=null,role=null,registrationOpen=false,installEvent=null,posts=[],adminPosts=[],employees=[],generation=0,adminLoading=false,pinAvailable=false;
+ const standalone=()=>!!window.matchMedia?.("(display-mode: standalone)")?.matches||navigator.standalone===true;
+ const staffEntry=entryView==="staff",installEntry=entryView==="install";
+ const registerEntry=!staffEntry&&(entryView==="register"||standalone());
+ let page=staffEntry?"staff":installEntry&&!standalone()?"download":registerEntry?"account":"home",supa=null,session=null,role=null,registrationOpen=false,installEvent=null,posts=[],adminPosts=[],employees=[],generation=0,adminLoading=false,pinAvailable=false;
  let pendingPass=false,testStamps=0,testLoaded=false,activeTestCode=null,testDeadline=0,testBusy=false,testPollBusy=false;
  const english = {
   "Tähän toimintoon ei ole käyttöoikeutta tai jäsenrekisteröinti on suljettu.": "You do not have permission for this action, or membership registration is closed.",
@@ -151,8 +153,9 @@
  function updateAccount(){
    const member=!!role?.member;paintPass();
    $("registrationInfo").textContent=staffEntry?tr("Kirjaudu nykyisellä työntekijä- tai ylläpitäjätunnuksellasi."):registrationOpen?tr("Rekisteröidy sähköpostilla ja vahvista osoitteesi."):tr("Asiakasrekisteröityminen avataan myöhemmin. Jo olemassa olevilla tunnuksilla voi kirjautua.");
-   $("guestTitle").textContent=tr(registerEntry?"Luo Club-tunnus":"Kirjaudu Clubiin");
-   const registerFirst=registerEntry&&registrationOpen&&!session;
+   const preferRegistration=!staffEntry&&(registerEntry||standalone());
+   $("guestTitle").textContent=tr(preferRegistration?"Luo Club-tunnus":"Kirjaudu Clubiin");
+   const registerFirst=preferRegistration&&registrationOpen&&!session;
    $("registerBtn").classList.toggle("pink",registerFirst);$("registerBtn").classList.toggle("outline",!registerFirst);
    $("loginBtn").classList.toggle("pink",!registerFirst);$("loginBtn").classList.toggle("outline",registerFirst);
    $("registerBtn").type=registerFirst?"submit":"button";$("loginBtn").type=registerFirst?"button":"submit";
@@ -339,22 +342,38 @@
    document.querySelectorAll("[data-nav]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.nav)));
    if(registerEntry)$("authForm").insertBefore($("registerBtn"),$("loginBtn"));
    nav(page);renderPosts();updateAccount();
-   // Keep the download action visible in browsers even without a native install prompt (e.g. Safari).
-   const standalone=()=>window.matchMedia?.("(display-mode: standalone)").matches||navigator.standalone===true;
+   // Install the PWA before asking the customer to create an account.
    let installed=false;
-   const updateInstallButton=()=>{$("install").hidden=staffEntry||installed||standalone();};
-   const showInstallHelp=()=>{if(!$("installDialog").open)$("installDialog").showModal();};
+   const updateInstallButton=()=>{
+     $("install").hidden=staffEntry||installed||standalone();
+     $("nativeInstall").hidden=staffEntry||installed||standalone()||!installEvent;
+     $("manualInstall").hidden=installed||standalone();
+     $("installDone").hidden=!installed;
+   };
+   const showInstallHelp=()=>{if(page!=="download"&&!$("installDialog").open)$("installDialog").showModal();};
    updateInstallButton();
-   window.matchMedia?.("(display-mode: standalone)").addEventListener?.("change",updateInstallButton);
-   window.addEventListener("beforeinstallprompt",event=>{if(!staffEntry){event.preventDefault();installEvent=event;updateInstallButton();}});
-   $("install").addEventListener("click",async()=>{
-     if(staffEntry||installed||standalone())return;
-     if(!installEvent){showInstallHelp();return;}
-     const prompt=installEvent;installEvent=null;
-     try{await prompt.prompt();}catch{showInstallHelp();}
+   window.matchMedia?.("(display-mode: standalone)")?.addEventListener?.("change",()=>{
+     updateInstallButton();
+     if(!staffEntry&&standalone()&&page==="download"){
+       if(!session){$("authForm").insertBefore($("registerBtn"),$("loginBtn"));updateAccount();}
+       nav(session?"home":"account");
+     }
    });
+   window.addEventListener("beforeinstallprompt",event=>{if(!staffEntry){event.preventDefault();installEvent=event;updateInstallButton();}});
+   const requestInstall=async()=>{
+     if(staffEntry||installed||standalone())return;
+     if(!installEvent){nav("download");return;}
+     const prompt=installEvent;installEvent=null;updateInstallButton();
+     try{await prompt.prompt();}catch{showInstallHelp();}
+   };
+   $("install").addEventListener("click",requestInstall);
+   $("nativeInstall").addEventListener("click",requestInstall);
    $("installDialogClose").addEventListener("click",()=>$("installDialog").close());
-   window.addEventListener("appinstalled",()=>{installed=true;installEvent=null;updateInstallButton();if($("installDialog").open)$("installDialog").close();});
+   window.addEventListener("appinstalled",()=>{
+     installed=true;installEvent=null;updateInstallButton();
+     if($("installDialog").open)$("installDialog").close();
+     if(!staffEntry)nav("download");
+   });
    // Cache only Club shell under its own path, never API or other SiNG BOX pages.
    if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js",{scope:"./"}).catch(()=>{});
    const cfg=window.SINGBOX_REPORT_CONFIG;
@@ -378,6 +397,8 @@
    await loadPublic();
    const {data,error}=await supa.auth.getSession();if(error){tell(explain(error),"error");return;}
    await updateSession(data.session);
+   // Returning customers already signed in should enter the Club home, not registration.
+   if(!staffEntry&&standalone()&&entryView!=="register"&&data.session&&page==="account")nav("home");
  }
  init().catch(e=>tell(explain(e),"error"));
 })();

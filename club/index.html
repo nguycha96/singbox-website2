@@ -10,12 +10,29 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=5">
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script><script defer src="../raportti-config.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="app.js?v=10"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script><script defer src="../raportti-config.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="app.js?v=11"></script>
 </head>
 <body>
 <header class="header"><a class="brand" id="brandLink" href="./" aria-label="SiNG BOX Club"><span>SiNG BOX</span><small id="brandSubtitle">CLUB</small></a><div class="header-actions"><div class="club-languages" aria-label="Kieli" data-en-aria="Language"><button type="button" data-club-lang="fi" aria-label="Suomi" aria-pressed="true">FI</button><span aria-hidden="true">|</span><button type="button" data-club-lang="en" aria-label="English" aria-pressed="false">EN</button></div><button type="button" class="quiet" id="staffAccount" data-nav="account" hidden data-en="My account">Oma tunnus</button><button type="button" class="quiet" id="install" hidden data-en="Download app">Lataa sovellus</button></div></header>
 <main>
  <p class="feedback" id="message" role="status" aria-live="polite" hidden></p>
+ <section id="download" class="page" hidden>
+  <h1><span data-en="Download Club">Lataa Club</span><em>.</em></h1>
+  <div class="panel">
+   <h2 data-en="SiNG BOX Club on your phone">SiNG BOX Club puhelimeesi</h2>
+   <p data-en="Install the app on your home screen. Then open the Club icon and create your account.">Asenna sovellus aloitusnäytöllesi. Avaa sen jälkeen Club-kuvake ja luo tunnuksesi.</p>
+   <button id="nativeInstall" class="pink wide" type="button" hidden data-en="Install app">Asenna sovellus</button>
+   <p id="installDone" class="feedback" role="status" hidden data-en="Club installed! Open it using its icon to get started.">Club asennettu! Aloita avaamalla sovellus Club-kuvakkeesta.</p>
+   <div id="manualInstall">
+    <h2 data-en="Install from your browser">Asenna selaimesta</h2>
+    <p><strong>iPhone · Safari</strong><br><span data-en="Tap Share, choose Add to Home Screen, and tap Add. If prompted, enable Open as Web App.">Paina Jaa, valitse Lisää Koti-valikkoon ja paina Lisää. Jos valinta näkyy, ota Avaa verkkoappina käyttöön.</span></p>
+    <p><strong>Android · Chrome</strong><br><span data-en="Open the three-dot menu and select Install app or Add to Home screen.">Avaa kolmen pisteen valikko ja valitse Asenna sovellus tai Lisää aloitusnäyttöön.</span></p>
+    <p><strong data-en="Computer">Tietokone</strong><br><span data-en="If supported, install using the app option in the address bar or browser menu.">Jos selaimesi tukee sitä, käytä osoiterivin tai valikon sovelluksen asennustoimintoa.</span></p>
+   </div>
+   <p class="muted" data-en="Already installed? Open Club from your device’s home screen or app menu.">Onko Club jo asennettu? Avaa se laitteen aloitusnäytöltä tai sovellusvalikosta.</p>
+   <button class="outline wide" type="button" data-nav="home" data-en="Continue in browser">Jatka selaimessa</button>
+  </div>
+ </section>
  <section id="home" class="page" hidden>
   <h1><span data-en="Welcome">Tervetuloa</span> <em data-en="to Club.">Clubiin.</em></h1>
   <div class="pass" id="homePass"><div class="pass-title"><small>SiNG BOX CLUB</small><span class="star">✦</span></div><h2 data-en="My stamp card">Oma leimapassi</h2><p id="homeCount" data-en="Join Club and collect stamps.">Liity Clubiin ja kerää leimoja.</p><div id="homeStamps" class="stamps"></div><button data-nav="pass" class="pink wide" data-en="Open stamp card →">Avaa leimapassi →</button></div>
