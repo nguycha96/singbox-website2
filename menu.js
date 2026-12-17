@@ -41,6 +41,8 @@ const translations = {
         "menu.title":
             "Menu",
 
+        "menu.fullMenu": "Koko menu",
+
         "menu.text":
             "Ruokaa, juomia ja jotain makeaa.",
 
@@ -80,6 +82,8 @@ const translations = {
 
         "menu.title":
             "Menu",
+
+        "menu.fullMenu": "Full menu",
 
         "menu.text":
             "Food, drinks and something sweet.",
