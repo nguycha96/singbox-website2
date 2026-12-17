@@ -22,6 +22,7 @@
     >
 
     <link rel="stylesheet" href="booking.css">
+    <link rel="stylesheet" href="booking-checkout.css?v=1">
     <script src="site-theme.js?v=2" data-page="booking"></script>
 </head>
 
@@ -156,6 +157,7 @@
                     Valitse päivä nähdäksesi vapaat
                     karaokehuoneet ja ajat.
                 </p>
+                <p class="checkout-preview-banner" data-checkout="banner">Verkkovaraukset avautuvat myöhemmin. Voit tutustua varauspolkuun ilman oikeita varauksia tai maksuja.</p>
 
             </div>
 
@@ -361,6 +363,89 @@
                 id="roomsGrid"
             ></div>
 
+            <section class="checkout-panel" id="booking-checkout" aria-labelledby="checkout-title" hidden>
+                <div class="checkout-main">
+                    <p class="eyebrow" data-checkout="bookingLabel">VARAUKSEN YHTEENVETO</p>
+                    <h2 id="checkout-title" tabindex="-1"></h2>
+                    <p class="checkout-disclaimer" data-checkout="previewNote"></p>
+                    <ol class="checkout-steps" aria-label="Booking steps">
+                        <li id="checkout-step-select" data-checkout="stepSelect"></li>
+                        <li id="checkout-step-contact" data-checkout="stepContact"></li>
+                        <li id="checkout-step-review" data-checkout="stepReview"></li>
+                        <li id="checkout-step-result" data-checkout="stepResult"></li>
+                    </ol>
+                    <div id="checkout-stage-select" class="checkout-stage">
+                        <p data-checkout="selectionHelp"></p>
+                        <button class="checkout-primary" id="checkout-continue" type="button" data-checkout="continue"></button>
+                    </div>
+                    <div id="checkout-stage-contact" class="checkout-stage" hidden>
+                        <h3 data-checkout="contactTitle"></h3>
+                        <form id="checkout-form" autocomplete="off" onsubmit="return false">
+                            <div class="checkout-fields">
+                                <label><span data-checkout="name"></span><input id="checkout-name" required maxlength="100" placeholder="Test Customer" autocomplete="off"></label>
+                                <label><span data-checkout="email"></span><input id="checkout-email" type="email" required maxlength="160" placeholder="customer@example.com" autocomplete="off"></label>
+                                <label><span data-checkout="phone"></span><input id="checkout-phone" type="tel" maxlength="35" placeholder="+358 40 000 0000" autocomplete="off"></label>
+                                <label><span data-checkout="party"></span><select id="checkout-party" required></select></label>
+                            </div>
+                            <button type="button" id="checkout-fill" class="checkout-link" data-checkout="fillDemo"></button>
+                            <div class="checkout-actions">
+                                <button class="checkout-secondary" type="button" id="checkout-back-contact" data-checkout="back"></button>
+                                <button class="checkout-primary" type="submit" data-checkout="review"></button>
+                            </div>
+                        </form>
+                    </div>
+                    <div id="checkout-stage-review" class="checkout-stage" hidden>
+                        <h3 data-checkout="reviewTitle"></h3>
+                        <p id="checkout-contact-summary"></p>
+                        <div class="checkout-payment">
+                            <h4 data-checkout="paymentTitle"></h4>
+                            <p data-checkout="paymentHelp"></p>
+                            <div class="checkout-actions">
+                                <button type="button" class="checkout-primary" id="checkout-success" data-checkout="simulateSuccess"></button>
+                                <button type="button" class="checkout-secondary" id="checkout-failure" data-checkout="simulateFailure"></button>
+                            </div>
+                        </div>
+                        <button class="checkout-link" type="button" id="checkout-back-review" data-checkout="editContact"></button>
+                    </div>
+                    <div id="checkout-stage-result" class="checkout-stage" hidden>
+                        <div class="checkout-result" id="checkout-result" role="status">
+                            <h3 id="checkout-result-title"></h3>
+                            <p id="checkout-result-copy"></p>
+                        </div>
+                        <div class="checkout-actions">
+                            <button type="button" class="checkout-secondary" id="checkout-retry" data-checkout="backToPayment"></button>
+                            <button type="button" class="checkout-primary" id="checkout-reset" data-checkout="newBooking"></button>
+                        </div>
+                    </div>
+                </div>
+                <aside class="checkout-summary" aria-label="Booking summary">
+                    <img id="checkout-image" alt="">
+                    <h3 id="checkout-room"></h3>
+                    <dl>
+                        <div><dt data-checkout="date"></dt><dd id="checkout-date"></dd></div>
+                        <div><dt data-checkout="time"></dt><dd id="checkout-time"></dd></div>
+                        <div><dt data-checkout="duration"></dt><dd id="checkout-duration"></dd></div>
+                        <div><dt data-checkout="party"></dt><dd id="checkout-party-summary"></dd></div>
+                    </dl>
+                    <div id="checkout-prices" class="checkout-prices"></div>
+                    <div class="checkout-total"><span data-checkout="total"></span><strong id="checkout-total"></strong></div>
+                </aside>
+            </section>
+            <p id="checkout-notice" class="checkout-notice" role="status" hidden></p>
+            <div class="checkout-dock" id="checkout-dock" hidden>
+              <div class="checkout-dock-inner">
+                <div class="checkout-dock-details"><strong id="dock-room"></strong><span id="dock-time"></span></div>
+                <div class="checkout-duration-controls">
+                  <button type="button" id="checkout-minus" aria-label="− 1 h">−</button>
+                  <span id="dock-duration"></span>
+                  <button type="button" id="checkout-plus" aria-label="+ 1 h">+</button>
+                </div>
+                <strong id="dock-total"></strong>
+                <button class="checkout-primary" type="button" id="checkout-dock-next" data-checkout="continue"></button>
+                <button class="checkout-clear" type="button" id="checkout-clear" data-checkout="clear"></button>
+              </div>
+            </div>
+
         </section>
 
 
@@ -402,7 +487,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <!-- SiNG BOX booking -->
-<script src="booking.js"></script>
+<script src="booking.js?v=checkout1"></script>
 
 </body>
 </html>

@@ -35,6 +35,7 @@ async function loadRoomsFromSupabase() {
         .order("id", { ascending: true });
 
     if (error) {
+        bookingDataFailed = true;
         console.error(
             "Could not load rooms:",
             error
@@ -69,6 +70,7 @@ async function loadPricingRulesFromSupabase() {
 
 
     if (error) {
+        bookingDataFailed = true;
 
         console.error(
             "Could not load pricing rules:",
@@ -142,7 +144,7 @@ const translations = {
             "VALITSE HUONE JA AIKA",
 
         "rooms.description":
-            "Valitse vähintään yhden tunnin varaus. Varausten välissä on vähintään 15 minuutin siivousaika.",
+            "Valitse aloitusaika ja varauksen kesto kokonaisina tunteina. Yksi huone varausta kohti. Varausten välissä on 15 minuutin siivousaika.",
 
 
         "footer.text":
@@ -219,7 +221,7 @@ const translations = {
             "CHOOSE A ROOM AND TIME",
 
         "rooms.description":
-            "Choose a minimum booking of one hour. There is at least 15 minutes of cleaning time between bookings.",
+            "Choose a start time and duration in whole hours. One room per booking, with 15 minutes of cleaning time between bookings.",
 
 
         "footer.text":
@@ -491,16 +493,25 @@ const roomsGrid =
    DATE
 ========================================================= */
 
-const today =
-    new Date();
+function bookingDateKey(d) {
+    return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
+}
+function helsinkiClock() {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Helsinki",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+    return {date:new Date(+p.year,+p.month-1,+p.day), minutes: +p.hour*60 + +p.minute};
+}
+const today = helsinkiClock().date;
+const lastBookingDate = new Date(today);
+lastBookingDate.setDate(today.getDate()+365);
+let bookingDataFailed = false;
+let availability = [];
+let availabilityState = "idle";
+let availabilityRequest = 0;
+let bookingSelection = null;
+let checkoutStage = "select";
+let paymentOutcome = "";
+const includeTestBookings = new URLSearchParams(location.search).get("checkout") === "preview";
 
-
-today.setHours(
-    0,
-    0,
-    0,
-    0
-);
 
 
 let displayedDate =
@@ -535,6 +546,7 @@ async function loadOpeningCalendarData() {
 
 
     if (hoursError) {
+        bookingDataFailed = true;
 
         console.error(
             "Could not load opening hours:",
@@ -558,11 +570,12 @@ async function loadOpeningCalendarData() {
 )
         .gte(
             "exception_date",
-            new Date().toISOString().slice(0, 10)
+            bookingDateKey(today)
         );
 
 
     if (exceptionsError) {
+        bookingDataFailed = true;
 
         console.error(
             "Could not load opening exceptions:",
@@ -811,7 +824,7 @@ function drawCalendar() {
         */
 
         if (
-            date < today
+            date < today || date > lastBookingDate
         ) {
 
             button.classList.add(
@@ -848,7 +861,7 @@ function drawCalendar() {
         */
 
        if (
-    date >= today &&
+    date >= today && date <= lastBookingDate &&
     !bookingBlocked
 ) {
 
@@ -861,9 +874,11 @@ function drawCalendar() {
                             date
                         );
 
+                    bookingSelection = null;
+                    checkoutStage = "select";
+                    paymentOutcome = "";
                     drawCalendar();
-
-                    drawRooms();
+                    loadAvailability();
 
                 }
             );
@@ -934,16 +949,9 @@ nextMonth.addEventListener(
     "click",
     () => {
 
-        displayedDate =
-            new Date(
-                displayedDate
-                    .getFullYear(),
-
-                displayedDate
-                    .getMonth() + 1,
-
-                1
-            );
+        const next = new Date(displayedDate.getFullYear(), displayedDate.getMonth()+1, 1);
+        if (next > lastBookingDate) return;
+        displayedDate = next;
 
 
         drawCalendar();
@@ -1255,97 +1263,34 @@ function getHourlyPrice(
 
 
 
-/* =========================================================
-   DEMO BOOKED TIMES
-========================================================= */
-
-/* =========================================================
-   BOOKED TIMES + CLEANING BUFFER
-========================================================= */
-
-/*
-    Demo bookings.
-
-    start = booking start
-    end   = booking end
-
-    IMPORTANT:
-    The end time itself is NOT part of the customer's
-    booking, but 15 minutes after the booking is reserved
-    for cleaning.
-
-    We also block 15 minutes BEFORE an existing booking,
-    because a previous customer must finish early enough
-    to leave the required cleaning gap.
-*/
-
-function getDemoBookings(roomId) {
-
-    if (!selectedDate) {
-        return [];
+/* Read-only booking availability; no customer details. */
+async function loadAvailability() {
+    if (!selectedDate) return;
+    const request = ++availabilityRequest;
+    availabilityState = "loading";
+    availability = [];
+    drawRooms();
+    try {
+        const dateKey = bookingDateKey(selectedDate);
+        let query = supabaseClient.from("booking_availability")
+            .select("room_id,booking_date,start_time,end_time,is_test").eq("booking_date",dateKey);
+        if (!includeTestBookings) query = query.eq("is_test",false);
+        const {data,error} = await query;
+        if (request !== availabilityRequest) return;
+        if (error) throw error;
+        availability = data || [];
+        availabilityState = "ready";
+    } catch (err) {
+        if (request !== availabilityRequest) return;
+        console.error("Availability unavailable",err);
+        availabilityState = "error";
     }
-
-    const day =
-        selectedDate.getDate();
-
-
-    const bookings = [];
-
-
-    /*
-        Same demo conditions as before,
-        but bookings are now represented
-        as actual start/end times.
-    */
-
-    if (
-        roomId === "gangnam" &&
-        day % 3 === 0
-    ) {
-        bookings.push({
-            start: "18:00",
-            end: "19:00"
-        });
-    }
-
-
-    if (
-        roomId === "seoul" &&
-        day % 4 === 0
-    ) {
-        bookings.push({
-            start: "16:00",
-            end: "17:00"
-        });
-    }
-
-
-    if (
-        roomId === "hongdae" &&
-        day % 5 === 0
-    ) {
-        bookings.push({
-            start: "20:00",
-            end: "21:00"
-        });
-    }
-
-
-    if (
-        roomId === "itaewon" &&
-        day % 6 === 0
-    ) {
-        bookings.push({
-            start: "14:00",
-            end: "15:00"
-        });
-    }
-
-
-    return bookings;
+    drawRooms();
 }
-
-
+function getOccupancy(roomId) {
+    return availability.filter(r => String(r.room_id) === String(roomId))
+        .map(r => ({start:r.start_time,end:r.end_time}));
+}
 
 /* =========================================================
    TIME HELPERS
@@ -1400,6 +1345,8 @@ function getSlotStatus(
 
     const slotMinutes =
         bookingTimeToMinutes(time);
+    const clock = helsinkiClock();
+    if (selectedDate && bookingDateKey(selectedDate) === bookingDateKey(clock.date) && slotMinutes < clock.minutes) return "booked";
 
     /* =====================================================
        PRIVATE EVENT
@@ -1468,7 +1415,7 @@ function getSlotStatus(
     }
    
     const bookings =
-        getDemoBookings(roomId);
+        getOccupancy(roomId);
 
 
     for (const booking of bookings) {
@@ -1560,7 +1507,7 @@ function drawRooms() {
             getTranslation("selectDate");
 
         roomsGrid.innerHTML = "";
-
+        renderCheckout();
         return;
     }
 
@@ -1583,7 +1530,28 @@ function drawRooms() {
 
 
     roomsGrid.innerHTML = "";
-
+    if (bookingDataFailed || availabilityState !== "ready") {
+        const message = document.createElement("p");
+        message.className = "booking-status";
+        message.textContent = bookingDataFailed ? tr("dataError") : tr(availabilityState === "error" ? "availabilityError" : "loading");
+        roomsGrid.append(message);
+        if (availabilityState === "error" && !bookingDataFailed) {
+            const retry = document.createElement("button");
+            retry.type = "button";
+            retry.className = "checkout-secondary";
+            retry.textContent = tr("retry");
+            retry.addEventListener("click",loadAvailability);
+            roomsGrid.append(retry);
+        }
+        renderCheckout();
+        return;
+    }
+    if (!createTimeSlots().length || !rooms.length) {
+        const message = document.createElement("p");
+        message.className = "booking-status";
+        message.textContent = tr("closed");
+        roomsGrid.append(message);
+    }
 
     rooms.forEach(room => {
 
@@ -1718,10 +1686,6 @@ function drawRooms() {
                             time,
                             button
                         );
-
-                        updateRoomSelection(
-                            room.id
-                        );
                     }
                 );
             }
@@ -1733,6 +1697,7 @@ function drawRooms() {
 
         roomsGrid.appendChild(card);
     });
+    syncBookingSelection();
 }
 
 
@@ -1867,7 +1832,7 @@ function updateRoomSelection(
 
 
         priceElement.textContent =
-            `€${price}`;
+            money(price);
 
 
         firstButton.appendChild(
@@ -1891,7 +1856,7 @@ function updateRoomSelection(
     if (totalElement) {
 
         totalElement.textContent =
-            `${getTranslation("total")} €${total}`;
+            `${getTranslation("total")} ${money(total)}`;
 
     }
 
@@ -1906,400 +1871,78 @@ function updateRoomSelection(
    four 15-minute slots = one hour.
 ========================================================= */
 
-function selectTime(
-    room,
-    time,
-    button
-) {
-
-    const roomCard =
-        button.closest(".room-card");
-
-
-    const timeButtons =
-        Array.from(
-            roomCard.querySelectorAll(
-                ".time-slot"
-            )
-        );
-
-
-    const clickedIndex =
-        timeButtons.indexOf(button);
-
-
-    /*
-        Helper:
-        true = this slot cannot be part
-        of a customer booking.
-    */
-
-    function slotIsBlocked(slot) {
-
-        return (
-            slot.classList.contains("booked") ||
-            slot.classList.contains("cleaning")
-        );
+function selectionQuote(roomId, start, hours) {
+    if (!selectedDate || availabilityState !== "ready" || bookingDataFailed || !Number.isInteger(hours) || hours < 1) return null;
+    const room = rooms.find(r => String(r.id) === String(roomId));
+    const slots = createTimeSlots();
+    const idx = slots.indexOf(start);
+    if (!room || idx < 0 || idx+hours*4 > slots.length) return null;
+    const requested = slots.slice(idx,idx+hours*4);
+    if (requested.some(t=>getSlotStatus(room.id,t)!=="available")) return null;
+    const prices = [];
+    for (let h=0;h<hours;h++) {
+        const price = getHourlyPrice(room.id,selectedDate,requested[h*4]);
+        if (!Number.isFinite(price) || price<=0) return null;
+        prices.push(price);
     }
-
-
-    /*
-        CLICKED SLOT IS ALREADY SELECTED
-        -> remove that one-hour block
-    */
-
-    if (
-        button.classList.contains("selected")
-    ) {
-
-        const selectedButtons =
-            timeButtons.filter(
-                slot =>
-                    slot.classList.contains(
-                        "selected"
-                    )
-            );
-
-
-        const selectedIndex =
-            selectedButtons.indexOf(button);
-
-
-        const hourStartIndex =
-            Math.floor(
-                selectedIndex / 4
-            ) * 4;
-
-
-        const hourToRemove =
-            selectedButtons.slice(
-                hourStartIndex,
-                hourStartIndex + 4
-            );
-
-
-        hourToRemove.forEach(
-            slot => {
-
-                slot.classList.remove(
-                    "selected"
-                );
-            }
-        );
-
-
-        updateRoomSelection(room.id);
-
-        return;
-    }
-
-
-    /*
-        CURRENT SELECTION
-    */
-
-    const selectedButtons =
-        timeButtons.filter(
-            slot =>
-                slot.classList.contains(
-                    "selected"
-                )
-        );
-
-
-    /*
-        NOTHING SELECTED YET
-        -> select one hour
-    */
-
-    if (selectedButtons.length === 0) {
-
-        const newHour =
-            timeButtons.slice(
-                clickedIndex,
-                clickedIndex + 4
-            );
-
-
-        if (newHour.length !== 4) {
-            return;
-        }
-
-
-        if (
-            newHour.some(slotIsBlocked)
-        ) {
-            return;
-        }
-
-
-        newHour.forEach(
-            slot => {
-
-                slot.classList.add(
-                    "selected"
-                );
-            }
-        );
-
-
-        updateRoomSelection(room.id);
-
-        return;
-    }
-
-
-    /*
-        ADD ONE HOUR TO THE END
-    */
-
-    const lastSelected =
-        selectedButtons[
-            selectedButtons.length - 1
-        ];
-
-
-    const lastIndex =
-        timeButtons.indexOf(
-            lastSelected
-        );
-
-
-    if (
-        clickedIndex ===
-        lastIndex + 1
-    ) {
-
-        const newHour =
-            timeButtons.slice(
-                clickedIndex,
-                clickedIndex + 4
-            );
-
-
-        if (newHour.length !== 4) {
-            return;
-        }
-
-
-        if (
-            newHour.some(slotIsBlocked)
-        ) {
-            return;
-        }
-
-
-        newHour.forEach(
-            slot => {
-
-                slot.classList.add(
-                    "selected"
-                );
-            }
-        );
-
-
-        updateRoomSelection(room.id);
-
-        return;
-    }
-
-
-    /*
-        ADD ONE HOUR TO THE BEGINNING
-    */
-
-    const firstSelected =
-        selectedButtons[0];
-
-
-    const firstIndex =
-        timeButtons.indexOf(
-            firstSelected
-        );
-
-
-    if (
-        clickedIndex ===
-        firstIndex - 1
-    ) {
-
-        const newStart =
-            firstIndex - 4;
-
-
-        if (newStart < 0) {
-            return;
-        }
-
-
-        const newHour =
-            timeButtons.slice(
-                newStart,
-                firstIndex
-            );
-
-
-        if (newHour.length !== 4) {
-            return;
-        }
-
-
-        if (
-            newHour.some(slotIsBlocked)
-        ) {
-            return;
-        }
-
-
-        newHour.forEach(
-            slot => {
-
-                slot.classList.add(
-                    "selected"
-                );
-            }
-        );
-
-
-        updateRoomSelection(room.id);
-
-        return;
-    }
-
-
-    /*
-        CLICK ANOTHER AVAILABLE TIME
-        -> remove old selection and
-        start a new one-hour booking
-    */
-
-    selectedButtons.forEach(
-        slot => {
-
-            slot.classList.remove(
-                "selected"
-            );
-        }
-    );
-
-
-    const newHour =
-        timeButtons.slice(
-            clickedIndex,
-            clickedIndex + 4
-        );
-
-
-    if (newHour.length !== 4) {
-
-        updateRoomSelection(room.id);
-
-        return;
-    }
-
-
-    if (
-        newHour.some(slotIsBlocked)
-    ) {
-
-        updateRoomSelection(room.id);
-
-        return;
-    }
-
-
-    newHour.forEach(
-        slot => {
-
-            slot.classList.add(
-                "selected"
-            );
-        }
-    );
-
-
-    updateRoomSelection(room.id);
+    const end = bookingTimeToMinutes(start) + hours*60;
+    const timeLabel = m => String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+    return {room, start, hours, requested, prices, end:timeLabel(end), nextDay:end>=1440, startsNextDay:bookingTimeToMinutes(start)>=1440, total: prices.reduce((a,b)=>a+b,0)};
 }
-
-
-/* =========================================================
-   ORIGINAL HELPER FUNCTIONS
-========================================================= */
-
-function selectOneHour(
-    roomCard,
-    startMinutes
-) {
-
-    const timeButtons =
-        roomCard.querySelectorAll(
-            ".time-slot"
-        );
-
-
-    for (
-        let minutes =
-            startMinutes;
-
-        minutes <
-            startMinutes + 60;
-
-        minutes += 15
-    ) {
-
-        const slot =
-            findTimeButton(
-                timeButtons,
-                minutes
-            );
-
-
-        if (!slot) {
-            return;
+function selectTime(room,time,button) {
+    if (button.disabled) return;
+    const old = bookingSelection;
+    if (old && String(old.roomId)===String(room.id)) {
+        const quote=selectionQuote(old.roomId,old.start,old.hours);
+        if(quote) {
+            const nextStartMinutes=bookingTimeToMinutes(old.start)+old.hours*60;
+            if (bookingTimeToMinutes(time)===nextStartMinutes && selectionQuote(room.id,old.start,old.hours+1)) {
+                bookingSelection = {...old,hours:old.hours+1};
+            } else if (quote.requested.includes(time)) {
+                // Clicking an already selected hour keeps only the preceding whole hours.
+                const h=Math.floor(quote.requested.indexOf(time)/4);
+                bookingSelection=h===0?null:{...old,hours:h};
+            } else {
+                if (!selectionQuote(room.id,time,1)) { showSelectionNotice(); return; }
+                bookingSelection={roomId:room.id,start:time,hours:1};
+            }
         }
-
-
-        slot.classList.add(
-            "selected"
-        );
-
+    } else {
+        if (!selectionQuote(room.id,time,1)) { showSelectionNotice(); return; }
+        bookingSelection={roomId:room.id,start:time,hours:1};
     }
-
+    checkoutStage="select";
+    paymentOutcome="";
+    syncBookingSelection();
 }
-
-
-
-function findTimeButton(
-    buttons,
-    minutes
-) {
-
-    const hours =
-        Math.floor(
-            minutes / 60
-        );
-
-
-    const mins =
-        minutes % 60;
-
-
-    const time =
-        `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
-
-
-    return Array.from(
-        buttons
-    ).find(
-        button =>
-            button.dataset.time ===
-            time
-    );
-
+function syncBookingSelection() {
+    let quote = bookingSelection && selectionQuote(bookingSelection.roomId,bookingSelection.start,bookingSelection.hours);
+    if (!quote) {bookingSelection=null; checkoutStage="select";}
+    document.querySelectorAll(".room-card").forEach(card=>{
+        const chosen = quote && String(quote.room.id)===card.dataset.roomId;
+        card.querySelectorAll(".time-slot").forEach(button=>{
+            const selected=!!(chosen && quote.requested.includes(button.dataset.time));
+            button.classList.toggle("selected",selected);
+            button.setAttribute("aria-pressed",String(selected));
+        });
+        updateRoomSelection(card.dataset.roomId);
+    });
+    renderCheckout();
 }
-
-
+function showSelectionNotice() {
+    const el=document.getElementById("checkout-notice");
+    el.textContent=tr("invalidStart");
+    el.hidden=false;
+}
+function adjustDuration(delta) {
+    if(!bookingSelection) return;
+    const hours=bookingSelection.hours+delta;
+    if(hours<1 || !selectionQuote(bookingSelection.roomId,bookingSelection.start,hours)) return;
+    bookingSelection={...bookingSelection,hours};
+    checkoutStage="select";
+    paymentOutcome="";
+    syncBookingSelection();
+}
 
 /* =========================================================
    LANGUAGE BUTTONS
@@ -2343,6 +1986,144 @@ async function initializeBooking() {
         currentLanguage
     );
 }
+
+
+
+/* CHECKOUT PREVIEW: no personal details are persisted or sent, no money is collected. */
+const checkoutText = {
+ fi: {
+  banner: "Verkkovaraukset avautuvat myöhemmin. Voit tutustua varauspolkuun ilman oikeita varauksia tai maksuja.",
+  bookingLabel:"VARAUKSEN YHTEENVETO", previewNote:"Esikatselu – käytä vain esimerkkitietoja. Tästä ei synny oikeaa varausta eikä maksua.",
+  stepSelect:"1. Huone ja aika",stepContact:"2. Yhteystiedot",stepReview:"3. Maksu",stepResult:"4. Vahvistus",
+  selectionHelp:"Voit muuttaa kestoa tunnin kerrallaan tai valita toisen huoneen. Varaus vahvistetaan käyttöönoton jälkeen vasta onnistuneesta verkkomaksusta.",
+  continue:"Jatka varaukseen →", contactTitle:"Varaajan yhteystiedot", name:"Nimi",email:"Sähköposti",phone:"Puhelin (valinnainen)",party:"Henkilömäärä",
+  fillDemo:"Täytä esimerkkitiedot",back:"Takaisin",review:"Tarkista varaus →",reviewTitle:"Tarkista varauksesi",
+  paymentTitle:"Verkkomaksun esikatselu",paymentHelp:"Maksupalvelua ei ole kytketty. Kokeile kumpaakin maksutulosta ilman maksukorttia tai veloitusta.",
+  simulateSuccess:"Simuloi onnistunut maksu",simulateFailure:"Simuloi epäonnistunut maksu",editContact:"Muokkaa yhteystietoja",
+  backToPayment:"Takaisin maksuvaiheeseen",newBooking:"Aloita alusta",date:"Päivä",time:"Aika",duration:"Kesto",total:"Yhteensä",clear:"Tyhjennä",
+  selectTitle:"Varausvalintasi.",contactHeading:"Yhteystiedot.",reviewHeading:"Viimeistele varaus.",resultHeading:"Maksun tulos.",
+  successTitle:"Onnistunut maksu (esikatselu)",successCopy:"Kun oikea maksupalvelu on käytössä, varaus vahvistetaan palvelimella varmistetun maksun jälkeen. Tässä esikatselussa varausta ei tallennettu eikä maksua veloitettu.",
+  failureTitle:"Maksu epäonnistui (esikatselu)",failureCopy:"Varausta ei vahvistettu eikä maksua veloitettu. Voit palata maksuvaiheeseen ja yrittää uudelleen.",
+  invalidStart:"Tästä ajasta ei ole saatavilla kokonaista tuntia. Valitse toinen aloitusaika.",loading:"Tarkistetaan vapaita aikoja…",availabilityError:"Vapaita aikoja ei voitu tarkistaa. Yritä uudelleen.",dataError:"Varaustietojen lataaminen epäonnistui. Päivitä sivu.",retry:"Yritä uudelleen",closed:"Tälle päivälle ei löytynyt varattavia aikoja.",nextDay:"seuraavana päivänä",hour:"h",unset:"–",testAvailability:"Esikatselukalenteri näyttää myös testivaraukset."
+ },
+ en: {
+  banner:"Online bookings will open later. Explore the booking flow without making an actual reservation or payment.",
+  bookingLabel:"BOOKING SUMMARY",previewNote:"Preview – use sample details only. No actual booking or payment will be created.",
+  stepSelect:"1. Room & time",stepContact:"2. Contact details",stepReview:"3. Payment",stepResult:"4. Confirmation",
+  selectionHelp:"Adjust the duration in whole hours or choose another room. Once launched, a reservation is confirmed only after a successful online payment.",
+  continue:"Continue to booking →",contactTitle:"Booking contact details",name:"Name",email:"Email",phone:"Phone (optional)",party:"Number of guests",
+  fillDemo:"Fill sample details",back:"Back",review:"Review booking →",reviewTitle:"Review your booking",
+  paymentTitle:"Online payment preview",paymentHelp:"A payment provider is not connected. Try either payment outcome without a card or charge.",
+  simulateSuccess:"Simulate successful payment",simulateFailure:"Simulate failed payment",editContact:"Edit contact details",
+  backToPayment:"Back to payment",newBooking:"Start over",date:"Date",time:"Time",duration:"Duration",total:"Total",clear:"Clear",
+  selectTitle:"Your selection.",contactHeading:"Contact details.",reviewHeading:"Complete your booking.",resultHeading:"Payment result.",
+  successTitle:"Successful payment (preview)",successCopy:"Once the live payment service is connected, reservations are confirmed after the server verifies the payment. No reservation was saved and nothing was charged in this preview.",
+  failureTitle:"Failed payment (preview)",failureCopy:"No reservation was confirmed and nothing was charged. You can return to the payment step and try again.",
+  invalidStart:"A full hour is not available from this time. Choose another start time.",loading:"Checking availability…",availabilityError:"Availability could not be checked. Try again.",dataError:"Booking data could not be loaded. Refresh the page.",retry:"Try again",closed:"No booking times are available on this date.",nextDay:"next day",hour:"h",unset:"–",testAvailability:"The preview calendar also includes test bookings."
+ }
+};
+function tr(key) { return checkoutText[currentLanguage][key] || key; }
+const ce = id => document.getElementById(id);
+const money = amount => new Intl.NumberFormat(currentLanguage==="fi"?"fi-FI":"en-GB",{style:"currency",currency:"EUR"}).format(amount);
+function timePlus(start, offset) {
+ const n=bookingTimeToMinutes(start)+offset;
+ return String(Math.floor(n/60)%24).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
+}
+function checkoutTime(quote) {
+ return quote.start+(quote.startsNextDay?" ("+tr("nextDay")+")":"")+"–"+quote.end+(quote.nextDay&&!quote.startsNextDay?" ("+tr("nextDay")+")":"");
+}
+function renderCheckout() {
+ document.querySelectorAll("[data-checkout]").forEach(el=>{el.textContent=tr(el.dataset.checkout);});
+ if(includeTestBookings) document.querySelector(".checkout-preview-banner").textContent=tr("banner")+" "+tr("testAvailability");
+ const q=bookingSelection && selectionQuote(bookingSelection.roomId,bookingSelection.start,bookingSelection.hours);
+ ce("booking-checkout").hidden=!q;
+ const showDock=!!q && checkoutStage==="select";
+ ce("checkout-dock").hidden=!showDock;
+ document.body.classList.toggle("has-booking-dock",showDock);
+ ce("checkout-notice").hidden=true;
+ if (!q) return;
+ ce("checkout-title").textContent=tr({select:"selectTitle",contact:"contactHeading",review:"reviewHeading",result:"resultHeading"}[checkoutStage]);
+ const order=["select","contact","review","result"];
+ for(const stage of order) {
+    ce("checkout-stage-"+stage).hidden=stage!==checkoutStage;
+    const step=ce("checkout-step-"+stage);
+    step.classList.toggle("current",stage===checkoutStage);
+    step.classList.toggle("complete",order.indexOf(stage)<order.indexOf(checkoutStage));
+    if(stage===checkoutStage)step.setAttribute("aria-current","step");else step.removeAttribute("aria-current");
+ }
+ const date=selectedDate.toLocaleDateString(currentLanguage==="fi"?"fi-FI":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+ ce("checkout-room").textContent=q.room.title;
+ ce("checkout-image").src=q.room.image || "";
+ ce("checkout-image").alt=q.room.title;
+ ce("checkout-date").textContent=date;
+ ce("checkout-time").textContent=checkoutTime(q);
+ ce("checkout-duration").textContent=q.hours+" "+tr("hour");
+ const party=ce("checkout-party");
+ const capacity=Math.max(1,Math.min(100,Number(q.room.guests)||1));
+ if(party.options.length!==capacity) {
+    const old=Number(party.value)||1;
+    party.replaceChildren(...Array.from({length:capacity},(_,i)=>new Option(String(i+1),String(i+1))));
+    party.value=String(Math.min(old,capacity));
+ }
+ ce("checkout-party-summary").textContent=checkoutStage==="select"?tr("unset"):party.value;
+ const breakdown=ce("checkout-prices");breakdown.replaceChildren();
+ for(let i=0;i<q.prices.length;i++){
+    const row=document.createElement("div"), time=document.createElement("span"), price=document.createElement("span");
+    time.textContent=timePlus(q.start,i*60)+"–"+timePlus(q.start,(i+1)*60);
+    price.textContent=money(q.prices[i]); row.append(time,price); breakdown.append(row);
+ }
+ ce("checkout-total").textContent=money(q.total);
+ ce("dock-room").textContent=q.room.title;
+ ce("dock-time").textContent=checkoutTime(q);
+ ce("dock-duration").textContent=q.hours+" h";
+ ce("dock-total").textContent=money(q.total);
+ ce("checkout-minus").disabled=q.hours<=1;
+ ce("checkout-plus").disabled=!selectionQuote(q.room.id,q.start,q.hours+1);
+ ce("checkout-contact-summary").textContent=ce("checkout-name").value+" · "+ce("checkout-email").value+" · "+tr("party")+": "+party.value;
+ if(checkoutStage==="result"){
+   const ok=paymentOutcome==="success";
+   ce("checkout-result").className="checkout-result "+(ok?"success":"failure");
+   ce("checkout-result-title").textContent=tr(ok?"successTitle":"failureTitle");
+   ce("checkout-result-copy").textContent=tr(ok?"successCopy":"failureCopy");
+   ce("checkout-retry").hidden=ok;
+ }
+}
+function goCheckout(stage) {
+ if(!bookingSelection || !selectionQuote(bookingSelection.roomId,bookingSelection.start,bookingSelection.hours)) {
+    syncBookingSelection();return;
+ }
+ checkoutStage=stage;renderCheckout();
+ ce("booking-checkout").scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+ ce("checkout-title").focus({preventScroll:true});
+}
+function clearCheckout() {
+ bookingSelection=null;checkoutStage="select";paymentOutcome="";
+ ce("checkout-form").reset();
+ syncBookingSelection();
+}
+ce("checkout-continue").addEventListener("click",()=>goCheckout("contact"));
+ce("checkout-dock-next").addEventListener("click",()=>goCheckout("contact"));
+ce("checkout-minus").addEventListener("click",()=>adjustDuration(-1));
+ce("checkout-plus").addEventListener("click",()=>adjustDuration(1));
+ce("checkout-clear").addEventListener("click",clearCheckout);
+ce("checkout-back-contact").addEventListener("click",()=>goCheckout("select"));
+ce("checkout-back-review").addEventListener("click",()=>goCheckout("contact"));
+ce("checkout-fill").addEventListener("click",()=>{
+ ce("checkout-name").value=currentLanguage==="fi"?"Testiasiakas":"Sample customer";
+ ce("checkout-email").value="customer@example.com";
+ ce("checkout-phone").value="";
+ ce("checkout-party").value=String(Math.min(2,ce("checkout-party").options.length));
+ renderCheckout();
+});
+ce("checkout-party").addEventListener("change",renderCheckout);
+ce("checkout-form").addEventListener("submit",event=>{
+ event.preventDefault();
+ if(event.currentTarget.reportValidity())goCheckout("review");
+});
+ce("checkout-success").addEventListener("click",()=>{paymentOutcome="success";goCheckout("result");});
+ce("checkout-failure").addEventListener("click",()=>{paymentOutcome="failure";goCheckout("result");});
+ce("checkout-retry").addEventListener("click",()=>goCheckout("review"));
+ce("checkout-reset").addEventListener("click",()=>{clearCheckout();ce("calendar").scrollIntoView({block:"start"});});
 
 
 initializeBooking();
