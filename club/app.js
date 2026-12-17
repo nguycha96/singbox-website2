@@ -330,9 +330,22 @@
    if(staffEntry){document.body.classList.add("staff-mode");$("brandLink").href="?view=staff";$("brandSubtitle").textContent=tr("CLUB YLLÄPITO");}
    document.querySelectorAll("[data-nav]").forEach(b=>b.addEventListener("click",()=>nav(b.dataset.nav)));
    nav(page);renderPosts();updateAccount();
-   window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();if(!staffEntry){installEvent=event;$("install").hidden=false;}});
-   $("install").addEventListener("click",async()=>{if(!installEvent)return;await installEvent.prompt();installEvent=null;$("install").hidden=true;});
-   window.addEventListener("appinstalled",()=>{$("install").hidden=true;});
+   // Keep the download action visible in browsers even without a native install prompt (e.g. Safari).
+   const standalone=()=>window.matchMedia?.("(display-mode: standalone)").matches||navigator.standalone===true;
+   let installed=false;
+   const updateInstallButton=()=>{$("install").hidden=staffEntry||installed||standalone();};
+   const showInstallHelp=()=>{if(!$("installDialog").open)$("installDialog").showModal();};
+   updateInstallButton();
+   window.matchMedia?.("(display-mode: standalone)").addEventListener?.("change",updateInstallButton);
+   window.addEventListener("beforeinstallprompt",event=>{if(!staffEntry){event.preventDefault();installEvent=event;updateInstallButton();}});
+   $("install").addEventListener("click",async()=>{
+     if(staffEntry||installed||standalone())return;
+     if(!installEvent){showInstallHelp();return;}
+     const prompt=installEvent;installEvent=null;
+     try{await prompt.prompt();}catch{showInstallHelp();}
+   });
+   $("installDialogClose").addEventListener("click",()=>$("installDialog").close());
+   window.addEventListener("appinstalled",()=>{installed=true;installEvent=null;updateInstallButton();if($("installDialog").open)$("installDialog").close();});
    // Cache only Club shell under its own path, never API or other SiNG BOX pages.
    if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js",{scope:"./"}).catch(()=>{});
    const cfg=window.SINGBOX_REPORT_CONFIG;

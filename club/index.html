@@ -10,10 +10,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css?v=5">
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script><script defer src="../raportti-config.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="app.js?v=8"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script><script defer src="../raportti-config.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="app.js?v=9"></script>
 </head>
 <body>
-<header class="header"><a class="brand" id="brandLink" href="./" aria-label="SiNG BOX Club"><span>SiNG BOX</span><small id="brandSubtitle">CLUB</small></a><div class="header-actions"><div class="club-languages" aria-label="Kieli" data-en-aria="Language"><button type="button" data-club-lang="fi" aria-label="Suomi" aria-pressed="true">FI</button><span aria-hidden="true">|</span><button type="button" data-club-lang="en" aria-label="English" aria-pressed="false">EN</button></div><button type="button" class="quiet" id="staffAccount" data-nav="account" hidden data-en="My account">Oma tunnus</button><button type="button" class="quiet" id="install" hidden data-en="Install app">Asenna sovellus</button></div></header>
+<header class="header"><a class="brand" id="brandLink" href="./" aria-label="SiNG BOX Club"><span>SiNG BOX</span><small id="brandSubtitle">CLUB</small></a><div class="header-actions"><div class="club-languages" aria-label="Kieli" data-en-aria="Language"><button type="button" data-club-lang="fi" aria-label="Suomi" aria-pressed="true">FI</button><span aria-hidden="true">|</span><button type="button" data-club-lang="en" aria-label="English" aria-pressed="false">EN</button></div><button type="button" class="quiet" id="staffAccount" data-nav="account" hidden data-en="My account">Oma tunnus</button><button type="button" class="quiet" id="install" hidden data-en="Download app">Lataa sovellus</button></div></header>
 <main>
  <p class="feedback" id="message" role="status" aria-live="polite" hidden></p>
  <section id="home" class="page" hidden>
@@ -77,6 +77,14 @@
   </div>
  </section>
 </main>
+<dialog id="installDialog" class="pin-dialog" aria-labelledby="installDialogTitle">
+ <h2 id="installDialogTitle" data-en="Download SiNG BOX Club">Lataa SiNG BOX Club</h2>
+ <p data-en="Install Club directly from your browser. You do not need an app store.">Asenna Club suoraan selaimestasi. Et tarvitse sovelluskauppaa.</p>
+ <p><strong>iPhone · Safari</strong><br><span data-en="Tap Share, choose Add to Home Screen, then tap Add.">Paina Jaa, valitse Lisää Koti-valikkoon ja paina Lisää.</span></p>
+ <p><strong>Android · Chrome</strong><br><span data-en="Open the three-dot menu and select Install app or Add to Home screen.">Avaa kolmen pisteen valikko ja valitse Asenna sovellus tai Lisää aloitusnäyttöön.</span></p>
+ <p><strong data-en="Computer">Tietokone</strong><br><span data-en="If available, use the browser’s app install option in the address bar or menu.">Jos selaimesi tukee asennusta, käytä osoiterivin tai valikon sovelluksen asennustoimintoa.</span></p>
+ <button class="pink wide" id="installDialogClose" type="button" data-en="Close">Sulje</button>
+</dialog>
 <dialog id="pinDialog" class="pin-dialog" aria-labelledby="pinDialogTitle"><h2 id="pinDialogTitle" data-en="Staff PIN">Työntekijän PIN-koodi</h2><p id="pinEmployeeName"></p><output id="pinDisplay"></output><p data-en="Give the PIN privately to the employee. It is only shown now; generating a new PIN disables the old one.">Toimita koodi henkilökohtaisesti työntekijälle. PIN näytetään vain nyt; uuden PIN-koodin luominen poistaa vanhan käytöstä.</p><button class="pink wide" id="pinDialogClose" type="button" data-en="Close">Sulje</button></dialog>
 <nav class="bottom" id="customerNav" aria-label="Clubin päävalikko" data-en-aria="Club main navigation" hidden>
  <button data-nav="home"><span aria-hidden="true">⌂</span><span class="nav-label" data-en="Home">Etusivu</span></button><button data-nav="pass"><span aria-hidden="true">✦</span><span class="nav-label" data-en="Stamp card">Leimapassi</span></button><button data-nav="campaigns"><span aria-hidden="true">◇</span><span class="nav-label" data-en="Offers">Edut</span></button><button data-nav="news"><span aria-hidden="true">▤</span><span class="nav-label" data-en="News">Uutiset</span></button><button data-nav="account"><span aria-hidden="true">○</span><span class="nav-label" data-en="Account">Omat tiedot</span></button>
