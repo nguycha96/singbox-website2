@@ -35,6 +35,15 @@
     >
 
     <link rel="stylesheet" href="style-new.css?v=club1">
+    <!-- Optional visual-only preview; the normal site is unchanged. -->
+    <script>
+        if (new URLSearchParams(location.search).get("design") === "cinema") {
+            const sheet = document.createElement("link");
+            sheet.rel = "stylesheet";
+            sheet.href = "style-cinema-preview.css?v=1";
+            document.head.appendChild(sheet);
+        }
+    </script>
 </head>
 
 
