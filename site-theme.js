@@ -5,7 +5,7 @@
     const page = document.currentScript.dataset.page;
     document.documentElement.dataset.sbDesign = design;
     document.documentElement.dataset.sbPage = page;
-    const css = href => {const link=document.createElement('link');link.rel='stylesheet';link.href=href;document.head.appendChild(link);};
+    const css = href => {const link=document.createElement('link');link.rel='stylesheet';link.setAttribute('blocking','render');link.href=href;document.head.appendChild(link);};
     const script = src => {const tag=document.createElement('script');tag.src=src;document.head.appendChild(tag);};
     if(page === 'home' && design !== 'classic') {
         css('style-cinema-preview.css?v=1');
@@ -15,7 +15,7 @@
         }
     }
     if(page !== 'home' && design === 'magic') {
-        css('style-magic-pages.css?v=1');
+        css('style-magic-pages.css?v=2');
         script('magic-pages.js?v=1');
     }
     // Preserve comparison modes when following local public-page links.

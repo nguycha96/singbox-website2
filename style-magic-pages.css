@@ -76,7 +76,7 @@ a:focus-visible,button:focus-visible {outline:2px solid #f2cb89!important;outlin
     border-color:var(--magic-line);background:#02130d;
 }
 .menu-hero-background {
-    background:linear-gradient(90deg,#02170ff2 0%,#02170fd9 20%,#02170f74 58%,#02170f36 100%),linear-gradient(0deg,#020e0ae8,transparent 70%),url("images/photo3.png") center 48% / cover no-repeat;
+    background:linear-gradient(90deg,#03190f 0%,#03190f 33%,#03190fdf 39%,#02170f60 61%,#02170f18 100%),linear-gradient(0deg,#020e0ae8,transparent 70%),url("images/photo3.png") center 48% / cover no-repeat;
     transform:scale(1.01);
 }
 .menu-hero-content {width:min(1360px,86%);text-align:left;padding:clamp(65px,8vw,110px) 0;}
@@ -125,7 +125,7 @@ a:focus-visible,button:focus-visible {outline:2px solid #f2cb89!important;outlin
     .menu-hero {min-height:385px;}
     .menu-hero-content {width:86%;padding:72px 0 55px;}
     .menu-hero-content h1 {font-size:clamp(3.4rem,13vw,5rem);line-height:.92;}
-    .menu-hero-background {background:linear-gradient(0deg,#03160ff5 0%,#03160fb0 40%,#03160f3a 100%),url("images/photo3.png") 67% center / cover no-repeat;}
+    .menu-hero-background {background:linear-gradient(0deg,#03160ff5 0%,#03160fb0 40%,#03160f3a 100%),url("images/photo3.png") right center / cover no-repeat;}
     .menu-hero-text {font-size:.93rem;max-width:36ch;margin-top:18px;}
     .full-menu-section {padding:42px 12px 60px;}
     .campaign-section {padding:40px 12px 24px;}
@@ -152,3 +152,7 @@ a:focus-visible,button:focus-visible {outline:2px solid #f2cb89!important;outlin
 }
 @keyframes magicPageArrival {from {translate:0 12px;opacity:.5;} to {translate:0 0;opacity:1;}}
 @keyframes magicBlossom {from {opacity:.5;translate:12px 0;}to{opacity:1;translate:0 0;}}
+
+/* More compact time selection: one row per hour on wide displays. */
+@media (min-width:761px){.rooms-grid .time-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media (min-width:1100px){.rooms-grid .time-grid{grid-template-columns:repeat(4,minmax(0,1fr));}}
