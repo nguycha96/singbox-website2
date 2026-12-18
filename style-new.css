@@ -604,10 +604,10 @@ h2 {
             rgba(0, 18, 13, 0.12) 0%,
             rgba(0, 0, 0, 0) 22%
         ),
-        url("images/photo1.png");
+        url("images/photo1.png?v=facade1");
 
     background-size: cover;
-    background-position: center;
+    background-position: 56% 62%;
     background-repeat: no-repeat;
 
     transform: scale(1.02);

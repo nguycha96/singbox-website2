@@ -59,7 +59,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--cinema-gold); o
 .hero-tags { letter-spacing: .23em; font-weight: 400; color: #f1e7d2; }
 .hero .pink-button { min-width: 218px; margin-top: 30px; min-height: 55px; }
 .hero-photo { position: absolute; z-index: 0; inset: var(--header-height) 0 0; width: auto; min-height: 0; overflow: hidden; }
-.hero-photo::before { inset: -1.5%; background-image: url("images/photo1.png"); background-position: 64% 49%; filter: saturate(1.02) contrast(1.03); animation: cinemaPan 24s ease-in-out infinite alternate; will-change: transform; }
+.hero-photo::before { inset: -1.5% -1.5% -1.5% 29%; background-image: url("images/photo1.png?v=facade1"); background-position: 56% 62%; filter: saturate(1.02) contrast(1.03); animation: cinemaPan 24s ease-in-out infinite alternate; will-change: transform; }
 @keyframes cinemaPan { 0% { transform: scale(1.015); } 100% { transform: scale(1.06); } }
 .hero-photo::after {
     background:
@@ -123,7 +123,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--cinema-gold); o
     .hero { display:grid; min-height: max(650px, 91svh); }
     .hero-content { width: min(100%, 740px); padding: 100px 7% 85px; justify-content: flex-end; }
     .hero-photo { min-height: 0; width: auto; }
-    .hero-photo::before { background-position: 69% 37%; }
+    .hero-photo::before { inset: -1.5%; background-position: 56% 62%; }
     .hero-photo::after { background: linear-gradient(90deg,rgba(2,22,15,.86),rgba(0,15,10,.12) 87%),linear-gradient(0deg,#031c14 0%,rgba(3,28,20,.85) 28%,rgba(3,28,20,.15) 74%,rgba(3,28,20,.15) 100%); }
     .food-section { display: flex; flex-direction: column; min-height: 0; }
     .food-photo { min-height: 0; aspect-ratio: 1.4; background-position: 72% center; }
@@ -134,7 +134,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--cinema-gold); o
 @media (max-width: 650px) {
     .hero { min-height: max(620px,96svh); }
     .hero-content { padding: 90px 7% 65px; }
-    .hero-photo::before { background-position: 76% 32%; }
+    .hero-photo::before { background-position: 56% 62%; }
     .hero-photo::after { background: linear-gradient(0deg,#031d15 0%,rgba(3,28,20,.95) 24%,rgba(3,28,20,.64) 49%,rgba(3,28,20,.05) 87%),linear-gradient(90deg,rgba(0,12,8,.35),transparent 90%); }
     .hero .eyebrow { font-size: .64rem; letter-spacing: .18em; margin-bottom: 16px; }
     .hero h1 { font-size: clamp(3rem,11.8vw,4.9rem); line-height: .93; letter-spacing: -.034em; }
