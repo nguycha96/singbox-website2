@@ -59,7 +59,7 @@
 .magic-stage-name { font-family:"Cormorant Garamond",Georgia,serif; font-size:clamp(4rem,8vw,8rem); color:#f8e9c9; font-weight:500; line-height:.9; letter-spacing:-.043em; margin:0 0 20px; text-shadow:0 5px 35px #0008; }
 .magic-room-meta { display:flex; gap:13px 22px; flex-wrap:wrap; align-items:center; font-size:1rem; color:#f1e4c9; }
 .magic-room-meta span+span::before { content:"·"; margin-right:18px; color:var(--room-accent); }
-.magic-stage-link { display:inline-flex; align-items:center; justify-content:space-between; gap:30px; min-height:46px; padding:0 23px; margin-top:27px; text-decoration:none; text-transform:uppercase; font-size:.72rem; color:#f2dfb6; background:#061b14a8; border:1px solid var(--room-accent); border-radius:99px; transition:background .25s,color .25s; }
+.magic-stage-link { display:inline-flex; align-items:center; justify-content:space-between; gap:30px; min-height:46px; padding:0 23px; margin-top:27px; text-decoration:none; text-transform:uppercase; font-size:.72rem; color:#f2dfb6; background:#061b14a8; border:1px solid var(--room-booking-accent,var(--room-accent)); border-radius:99px; transition:background .25s,color .25s; }
 .magic-stage-link:hover { background:#e4bd79; color:#040e0a; }
 .magic-room-controls { width:min(1280px,100%); gap:12px; margin-inline:auto; display:flex; flex-wrap:wrap; }
 .magic-room-controls > .room-card {

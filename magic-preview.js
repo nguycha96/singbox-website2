@@ -166,6 +166,8 @@
         const booking=stage.querySelector('.magic-stage-link span');
         let chosen=null, chosenName='', currentSource='', lastShot=-1, version=0, pending=0, updateId=0;
         const colors=['#e3bf7b','#f17cb4','#83cbaf','#dcc192'];
+        // Match the booking button to each named room, even if the room order changes.
+        const bookingColors=new Map([['hongdae','#54a3ff'],['gangnam','#36c88c'],['seoul','#ff008c']]);
         const fi=()=>document.documentElement.lang==='fi';
         const cards=()=>[...grid.querySelectorAll('.room-card')].filter(c=>c.style.display!=='none' && !c.hidden);
         const name=c=>c?.querySelector('h3')?.textContent.trim() || '';
@@ -210,6 +212,7 @@
             booking.textContent=fi()?'Varaa huone':'Book a room';
             label.textContent=fi()?'Valitse huone':'Choose a room';
             stage.style.setProperty('--room-accent',colors[available.indexOf(card)%colors.length]);
+            stage.style.setProperty('--room-booking-accent',bookingColors.get(chosenName.toLowerCase()) || 'var(--room-accent)');
             updateImage(photo?.getAttribute('src') || '',photo?.alt || chosenName);
             available.forEach(c=>{
                 const selected=c===card;
