@@ -1190,14 +1190,15 @@ h2 {
 .pricing-notes p {
     max-width: 650px;
 
-    color: rgba(255, 255, 255, 0.54);
+    color: var(--cream);
 
-    font-size: 0.73rem;
+    font-size: 1rem;
+    font-weight: 500;
     line-height: 1.6;
 }
 
 .pricing-notes p:first-child {
-    color: rgba(240, 220, 181, 0.72);
+    color: var(--cream);
 }
 
 
@@ -3784,7 +3785,7 @@ a.footer-contact-link:hover svg {
     }
 
     .pricing-notes p {
-        font-size: 0.68rem;
+        font-size: 1rem;
     }
 
 
