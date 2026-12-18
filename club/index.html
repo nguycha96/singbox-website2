@@ -6,14 +6,14 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#001b14"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>SiNG BOX Club</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+<title>SiNG BOX Club</title><link rel="manifest" href="manifest.webmanifest?v=2"><link rel="apple-touch-icon" href="icon-192.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1"></script><script defer src="../raportti-config.js"></script><script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script><script defer src="app.js?v=11"></script>
 </head>
 <body>
-<header class="header"><a class="brand" id="brandLink" href="./" aria-label="SiNG BOX Club"><span>SiNG BOX</span><small id="brandSubtitle">CLUB</small></a><div class="header-actions"><div class="club-languages" aria-label="Kieli" data-en-aria="Language"><button type="button" data-club-lang="fi" aria-label="Suomi" aria-pressed="true">FI</button><span aria-hidden="true">|</span><button type="button" data-club-lang="en" aria-label="English" aria-pressed="false">EN</button></div><button type="button" class="quiet" id="staffAccount" data-nav="account" hidden data-en="My account">Oma tunnus</button><button type="button" class="quiet" id="install" hidden data-en="Download app">Lataa sovellus</button></div></header>
+<header class="header"><a class="brand" id="brandLink" href="./" aria-label="SiNG BOX Club"><span>S<span class="sb-brand-i">i</span>NG BOX</span><small id="brandSubtitle">CLUB</small></a><div class="header-actions"><div class="club-languages" aria-label="Kieli" data-en-aria="Language"><button type="button" data-club-lang="fi" aria-label="Suomi" aria-pressed="true">FI</button><span aria-hidden="true">|</span><button type="button" data-club-lang="en" aria-label="English" aria-pressed="false">EN</button></div><button type="button" class="quiet" id="staffAccount" data-nav="account" hidden data-en="My account">Oma tunnus</button><button type="button" class="quiet" id="install" hidden data-en="Download app">Lataa sovellus</button></div></header>
 <main>
  <p class="feedback" id="message" role="status" aria-live="polite" hidden></p>
  <section id="download" class="page" hidden>
@@ -35,7 +35,7 @@
  </section>
  <section id="home" class="page" hidden>
   <h1><span data-en="Welcome">Tervetuloa</span> <em data-en="to Club.">Clubiin.</em></h1>
-  <div class="pass" id="homePass"><div class="pass-title"><small>SiNG BOX CLUB</small><span class="star">✦</span></div><h2 data-en="My stamp card">Oma leimapassi</h2><p id="homeCount" data-en="Join Club and collect stamps.">Liity Clubiin ja kerää leimoja.</p><div id="homeStamps" class="stamps"></div><button data-nav="pass" class="pink wide" data-en="Open stamp card →">Avaa leimapassi →</button></div>
+  <div class="pass" id="homePass"><div class="pass-title"><small>S<span class="sb-brand-i">i</span>NG BOX CLUB</small><span class="star">✦</span></div><h2 data-en="My stamp card">Oma leimapassi</h2><p id="homeCount" data-en="Join Club and collect stamps.">Liity Clubiin ja kerää leimoja.</p><div id="homeStamps" class="stamps"></div><button data-nav="pass" class="pink wide" data-en="Open stamp card →">Avaa leimapassi →</button></div>
   <div class="section-title"><h2 data-en="Campaigns">Kampanjat</h2><button class="text-btn" data-nav="campaigns" data-en="All offers →">Kaikki edut →</button></div><div class="posts" id="homeCampaigns"></div>
   <div class="section-title"><h2 data-en="News">Uutiset</h2><button class="text-btn" data-nav="news" data-en="All news →">Kaikki uutiset →</button></div><div class="posts" id="homeNews"></div>
  </section>

@@ -1,0 +1,19 @@
+/* Shared SiNG BOX brand detail. Keep the original lowercase i glyph, recolor only its dot. */
+.sb-brand-i {
+    display: inline-block;
+    position: relative;
+    line-height: 1;
+    vertical-align: baseline;
+    text-transform: none;
+}
+.sb-brand-i::after {
+    content: "i";
+    content: "i" / "";
+    position: absolute;
+    inset: 0;
+    font: inherit;
+    letter-spacing: inherit;
+    color: #ff0090;
+    clip-path: inset(0 0 69% 0);
+    pointer-events: none;
+}
