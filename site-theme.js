@@ -8,7 +8,7 @@
     const css = href => {const link=document.createElement('link');link.rel='stylesheet';link.setAttribute('blocking','render');link.href=href;document.head.appendChild(link);};
     const script = src => {const tag=document.createElement('script');tag.src=src;document.head.appendChild(tag);};
     if(page === 'home' && design !== 'classic') {
-        css('style-cinema-preview.css?v=2');
+        css('style-cinema-preview.css?v=3');
         if(design === 'magic') {
             css('style-magic-preview.css?v=3');
             script('magic-preview.js?v=3');
