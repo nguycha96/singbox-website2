@@ -22,7 +22,7 @@
     >
 
     <link rel="stylesheet" href="booking.css">
-    <link rel="stylesheet" href="booking-checkout.css?v=2">
+    <link rel="stylesheet" href="booking-checkout.css?v=3">
     <script src="site-theme.js?v=2" data-page="booking"></script>
   <link rel="stylesheet" href="brand-logo.css?v=1">
 </head>
@@ -359,6 +359,11 @@
             </div>
 
 
+            <div class="mobile-room-picker" id="mobileRoomPicker" hidden>
+                <label for="mobileRoomSelect" data-i18n="rooms.chooseRoom">Valitse huone</label>
+                <select id="mobileRoomSelect" aria-controls="roomsGrid"></select>
+            </div>
+
             <div
                 class="rooms-grid"
                 id="roomsGrid"
@@ -495,7 +500,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <!-- SiNG BOX booking -->
-<script src="booking.js?v=checkout2"></script>
+<script src="booking.js?v=checkout3"></script>
 
 </body>
 </html>

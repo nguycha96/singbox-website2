@@ -143,6 +143,9 @@ const translations = {
         "rooms.eyebrow":
             "VALITSE HUONE JA AIKA",
 
+        "rooms.chooseRoom":
+            "Valitse huone",
+
         "rooms.description":
             "Valitse aloitusaika ja varauksen kesto kokonaisina tunteina. Yksi huone varausta kohti. Varausten välissä on 15 minuutin siivousaika.",
 
@@ -219,6 +222,9 @@ const translations = {
 
         "rooms.eyebrow":
             "CHOOSE A ROOM AND TIME",
+
+        "rooms.chooseRoom":
+            "Choose a room",
 
         "rooms.description":
             "Choose a start time and duration in whole hours. One room per booking, with 15 minutes of cleaning time between bookings.",
@@ -508,6 +514,8 @@ let availability = [];
 let availabilityState = "idle";
 let availabilityRequest = 0;
 let bookingSelection = null;
+// Mobile room filter is independent of the selected booking time.
+let mobileRoomId = null;
 let checkoutStage = "select";
 let paymentOutcome = "";
 const includeTestBookings = new URLSearchParams(location.search).get("checkout") === "preview";
@@ -1500,7 +1508,59 @@ function isBooked(
    ROOMS
 ========================================================= */
 
+const mobileRoomPicker = document.getElementById("mobileRoomPicker");
+const mobileRoomSelect = document.getElementById("mobileRoomSelect");
+
+function renderMobileRoomPicker() {
+    const ready = !!selectedDate && !bookingDataFailed && availabilityState === "ready" && rooms.length > 0;
+    mobileRoomPicker.hidden = !ready;
+    mobileRoomSelect.replaceChildren();
+    if (!ready) {
+        roomsGrid.classList.remove("mobile-room-filtered");
+        return;
+    }
+    const selectedId = bookingSelection ? String(bookingSelection.roomId) : mobileRoomId;
+    mobileRoomId = rooms.some(room => String(room.id) === selectedId)
+        ? selectedId : String(rooms[0].id);
+    for (const room of rooms) {
+        const name = room.title || "";
+        const capacity = Number(room.guests);
+        const label = capacity > 0
+            ? `${name} – ${getTranslation("upTo")} ${capacity} ${getTranslation("guests")}`
+            : name;
+        mobileRoomSelect.add(new Option(label, String(room.id)));
+    }
+    mobileRoomSelect.value = mobileRoomId;
+}
+
+function applyMobileRoomFilter() {
+    const active = !mobileRoomPicker.hidden && !!mobileRoomId;
+    roomsGrid.classList.toggle("mobile-room-filtered", active);
+    if (active) mobileRoomSelect.value = mobileRoomId;
+    for (const card of roomsGrid.querySelectorAll(".room-card")) {
+        card.classList.toggle("mobile-room-active", active && card.dataset.roomId === mobileRoomId);
+    }
+}
+
+mobileRoomSelect.addEventListener("change", () => {
+    const next = mobileRoomSelect.value;
+    if (giftBusy || !rooms.some(room => String(room.id) === next)) {
+        mobileRoomSelect.value = mobileRoomId || "";
+        return;
+    }
+    mobileRoomId = next;
+    if (bookingSelection && String(bookingSelection.roomId) !== next) {
+        // A different room must never inherit the previous room's time, price or gift-card quote.
+        bookingSelection = null;
+        checkoutStage = "select";
+        paymentOutcome = "";
+    }
+    syncBookingSelection();
+});
+
 function drawRooms() {
+
+    renderMobileRoomPicker();
 
     if (!selectedDate) {
 
@@ -1912,6 +1972,7 @@ function selectTime(room,time,button) {
         if (!selectionQuote(room.id,time,1)) { showSelectionNotice(); return; }
         bookingSelection={roomId:room.id,start:time,hours:1};
     }
+    mobileRoomId = String(room.id);
     checkoutStage="select";
     paymentOutcome="";
     syncBookingSelection();
@@ -1919,6 +1980,8 @@ function selectTime(room,time,button) {
 function syncBookingSelection() {
     let quote = bookingSelection && selectionQuote(bookingSelection.roomId,bookingSelection.start,bookingSelection.hours);
     if (!quote) {bookingSelection=null; checkoutStage="select";}
+    if (quote) mobileRoomId = String(quote.room.id);
+    applyMobileRoomFilter();
     document.querySelectorAll(".room-card").forEach(card=>{
         const chosen = quote && String(quote.room.id)===card.dataset.roomId;
         card.querySelectorAll(".time-slot").forEach(button=>{
@@ -2108,6 +2171,7 @@ function renderCheckout() {
  document.querySelectorAll("[data-checkout]").forEach(el=>{el.textContent=tr(el.dataset.checkout);});
  if(includeTestBookings) document.querySelector(".checkout-preview-banner").textContent=tr("banner")+" "+tr("testAvailability");
  const q=bookingSelection && selectionQuote(bookingSelection.roomId,bookingSelection.start,bookingSelection.hours);
+ mobileRoomSelect.disabled = giftBusy;
  ce("booking-checkout").hidden=!q;
  const showDock=!!q && checkoutStage==="select";
  ce("checkout-dock").hidden=!showDock;
