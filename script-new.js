@@ -740,7 +740,7 @@ const translations = {
             "Food & Drinks",
 
         "food.title":
-            "Good food.<br>Better company.",
+            "Indulge.<br>Sing. Enjoy.",
 
         "food.text":
             "Korean flavours, creative drinks and the perfect karaoke vibe.",
@@ -1043,7 +1043,7 @@ const translations = {
             "Ruoka & juomat",
 
         "food.title":
-            "Hyvää ruokaa.<br>Parempaa seuraa.",
+            "Herkuttele.<br>Laula. Nauti.",
 
         "food.text":
             "Korealaisia makuja, juomia ja täydellinen karaoketunnelma.",
