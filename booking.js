@@ -1509,45 +1509,59 @@ function isBooked(
 ========================================================= */
 
 const mobileRoomPicker = document.getElementById("mobileRoomPicker");
-const mobileRoomSelect = document.getElementById("mobileRoomSelect");
+const mobileRoomTrigger = document.getElementById("mobileRoomTrigger");
+const mobileRoomOptions = document.getElementById("mobileRoomOptions");
+const mobileRoomName = document.getElementById("mobileRoomName");
+const mobileRoomCapacity = document.getElementById("mobileRoomCapacity");
+const mobileRoomImage = document.getElementById("mobileRoomImage");
+const mobileRoomMedia = matchMedia("(max-width:760px)");
+const mobileRoomColors = new Map([
+    ["hongdae", "#54a3ff"], ["gangnam", "#36c88c"], ["seoul", "#ff008c"]
+]);
 
-function renderMobileRoomPicker() {
-    const ready = !!selectedDate && !bookingDataFailed && availabilityState === "ready" && rooms.length > 0;
-    mobileRoomPicker.hidden = !ready;
-    mobileRoomSelect.replaceChildren();
-    if (!ready) {
-        roomsGrid.classList.remove("mobile-room-filtered");
-        return;
-    }
-    const selectedId = bookingSelection ? String(bookingSelection.roomId) : mobileRoomId;
-    mobileRoomId = rooms.some(room => String(room.id) === selectedId)
-        ? selectedId : String(rooms[0].id);
-    for (const room of rooms) {
-        const name = room.title || "";
-        const capacity = Number(room.guests);
-        const label = capacity > 0
-            ? `${name} – ${getTranslation("upTo")} ${capacity} ${getTranslation("guests")}`
-            : name;
-        mobileRoomSelect.add(new Option(label, String(room.id)));
-    }
-    mobileRoomSelect.value = mobileRoomId;
+function roomPickerAccent(room) {
+    return mobileRoomColors.get(String(room.title || "").trim().toLowerCase()) || "var(--gold)";
 }
-
-function applyMobileRoomFilter() {
-    const active = !mobileRoomPicker.hidden && !!mobileRoomId;
-    roomsGrid.classList.toggle("mobile-room-filtered", active);
-    if (active) mobileRoomSelect.value = mobileRoomId;
-    for (const card of roomsGrid.querySelectorAll(".room-card")) {
-        card.classList.toggle("mobile-room-active", active && card.dataset.roomId === mobileRoomId);
+function roomPickerCapacity(room) {
+    const capacity = Number(room.guests);
+    return capacity > 0
+        ? `${getTranslation("upTo")} ${capacity} ${getTranslation("guests")}`
+        : "";
+}
+function setRoomPickerImage(img, room) {
+    const src = room.image || "";
+    img.hidden = !src;
+    if (src) {
+        if (img.getAttribute("src") !== src) img.setAttribute("src", src);
+    } else {
+        img.removeAttribute("src");
     }
 }
-
-mobileRoomSelect.addEventListener("change", () => {
-    const next = mobileRoomSelect.value;
-    if (giftBusy || !rooms.some(room => String(room.id) === next)) {
-        mobileRoomSelect.value = mobileRoomId || "";
-        return;
+function setMobileRoomMenu(open, restoreFocus = false) {
+    const expanded = !!open && !mobileRoomPicker.hidden && !mobileRoomTrigger.disabled && mobileRoomMedia.matches;
+    mobileRoomTrigger.setAttribute("aria-expanded", String(expanded));
+    mobileRoomOptions.hidden = !expanded;
+    if (restoreFocus && !mobileRoomPicker.hidden && !mobileRoomTrigger.disabled && mobileRoomMedia.matches) {
+        mobileRoomTrigger.focus({preventScroll:true});
     }
+}
+function updateMobileRoomPicker() {
+    const room = rooms.find(r => String(r.id) === mobileRoomId);
+    if (!room || mobileRoomPicker.hidden) return;
+    mobileRoomName.textContent = room.title || "";
+    mobileRoomCapacity.textContent = roomPickerCapacity(room);
+    mobileRoomCapacity.hidden = !mobileRoomCapacity.textContent;
+    mobileRoomTrigger.style.setProperty("--room-picker-accent", roomPickerAccent(room));
+    setRoomPickerImage(mobileRoomImage, room);
+    for (const option of mobileRoomOptions.querySelectorAll("button[data-room-id]")) {
+        const selected = option.dataset.roomId === mobileRoomId;
+        option.setAttribute("aria-pressed", String(selected));
+    }
+}
+
+function chooseMobileRoom(next) {
+    if (giftBusy || !rooms.some(room => String(room.id) === next)) return;
+    setMobileRoomMenu(false, true);
     mobileRoomId = next;
     if (bookingSelection && String(bookingSelection.roomId) !== next) {
         // A different room must never inherit the previous room's time, price or gift-card quote.
@@ -1556,7 +1570,89 @@ mobileRoomSelect.addEventListener("change", () => {
         paymentOutcome = "";
     }
     syncBookingSelection();
+}
+
+function renderMobileRoomPicker() {
+    const ready = !!selectedDate && !bookingDataFailed && availabilityState === "ready" && rooms.length > 0;
+    setMobileRoomMenu(false);
+    mobileRoomPicker.hidden = !ready;
+    mobileRoomOptions.replaceChildren();
+    if (!ready) {
+        roomsGrid.classList.remove("mobile-room-filtered");
+        return;
+    }
+    const selectedId = bookingSelection ? String(bookingSelection.roomId) : mobileRoomId;
+    mobileRoomId = rooms.some(room => String(room.id) === selectedId)
+        ? selectedId : String(rooms[0].id);
+    for (const room of rooms) {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "mobile-room-option";
+        option.dataset.roomId = String(room.id);
+        option.style.setProperty("--room-picker-accent", roomPickerAccent(room));
+        option.disabled = giftBusy;
+        const thumb = document.createElement("span");
+        thumb.className = "mobile-room-thumb";
+        thumb.setAttribute("aria-hidden", "true");
+        const img = document.createElement("img");
+        img.alt = "";
+        img.loading = "lazy";
+        setRoomPickerImage(img, room);
+        thumb.append(img);
+        const copy = document.createElement("span");
+        copy.className = "mobile-room-copy";
+        const name = document.createElement("span");
+        name.className = "mobile-room-name";
+        name.textContent = room.title || "";
+        const capacity = document.createElement("span");
+        capacity.className = "mobile-room-capacity";
+        capacity.textContent = roomPickerCapacity(room);
+        capacity.hidden = !capacity.textContent;
+        copy.append(name, capacity);
+        const check = document.createElement("span");
+        check.className = "mobile-room-check";
+        check.setAttribute("aria-hidden", "true");
+        option.append(thumb, copy, check);
+        option.addEventListener("click", () => chooseMobileRoom(String(room.id)));
+        mobileRoomOptions.append(option);
+    }
+    mobileRoomTrigger.disabled = giftBusy;
+    updateMobileRoomPicker();
+}
+
+function applyMobileRoomFilter() {
+    const active = !mobileRoomPicker.hidden && !!mobileRoomId;
+    roomsGrid.classList.toggle("mobile-room-filtered", active);
+    if (active) updateMobileRoomPicker();
+    for (const card of roomsGrid.querySelectorAll(".room-card")) {
+        card.classList.toggle("mobile-room-active", active && card.dataset.roomId === mobileRoomId);
+    }
+}
+
+mobileRoomTrigger.addEventListener("click", event => {
+    if (giftBusy) return;
+    const opening = mobileRoomOptions.hidden;
+    setMobileRoomMenu(opening);
+    if (opening && event.detail === 0 && !mobileRoomOptions.hidden) {
+        mobileRoomOptions.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+    }
 });
+mobileRoomPicker.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !mobileRoomOptions.hidden) {
+        event.preventDefault();
+        setMobileRoomMenu(false, true);
+    }
+});
+document.addEventListener("click", event => {
+    if (!mobileRoomOptions.hidden && !mobileRoomPicker.contains(event.target)) setMobileRoomMenu(false);
+});
+mobileRoomMedia.addEventListener?.("change", () => setMobileRoomMenu(false));
+
+function setMobileRoomPickerBusy(busy) {
+    mobileRoomTrigger.disabled = !!busy;
+    for (const option of mobileRoomOptions.querySelectorAll("button[data-room-id]")) option.disabled = !!busy;
+    if (busy) setMobileRoomMenu(false);
+}
 
 function drawRooms() {
 
@@ -2171,7 +2267,7 @@ function renderCheckout() {
  document.querySelectorAll("[data-checkout]").forEach(el=>{el.textContent=tr(el.dataset.checkout);});
  if(includeTestBookings) document.querySelector(".checkout-preview-banner").textContent=tr("banner")+" "+tr("testAvailability");
  const q=bookingSelection && selectionQuote(bookingSelection.roomId,bookingSelection.start,bookingSelection.hours);
- mobileRoomSelect.disabled = giftBusy;
+ setMobileRoomPickerBusy(giftBusy);
  ce("booking-checkout").hidden=!q;
  const showDock=!!q && checkoutStage==="select";
  ce("checkout-dock").hidden=!showDock;

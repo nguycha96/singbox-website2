@@ -22,7 +22,7 @@
     >
 
     <link rel="stylesheet" href="booking.css">
-    <link rel="stylesheet" href="booking-checkout.css?v=3">
+    <link rel="stylesheet" href="booking-checkout.css?v=4">
     <script src="site-theme.js?v=2" data-page="booking"></script>
   <link rel="stylesheet" href="brand-logo.css?v=1">
 </head>
@@ -360,8 +360,16 @@
 
 
             <div class="mobile-room-picker" id="mobileRoomPicker" hidden>
-                <label for="mobileRoomSelect" data-i18n="rooms.chooseRoom">Valitse huone</label>
-                <select id="mobileRoomSelect" aria-controls="roomsGrid"></select>
+                <span class="mobile-room-label" id="mobileRoomLabel" data-i18n="rooms.chooseRoom">Valitse huone</span>
+                <button class="mobile-room-trigger" id="mobileRoomTrigger" type="button" aria-expanded="false" aria-controls="mobileRoomOptions" aria-labelledby="mobileRoomLabel mobileRoomName mobileRoomCapacity">
+                    <span class="mobile-room-thumb" aria-hidden="true"><img id="mobileRoomImage" alt="" hidden></span>
+                    <span class="mobile-room-copy">
+                        <span class="mobile-room-name" id="mobileRoomName"></span>
+                        <span class="mobile-room-capacity" id="mobileRoomCapacity"></span>
+                    </span>
+                    <span class="mobile-room-chevron" aria-hidden="true"></span>
+                </button>
+                <div class="mobile-room-options" id="mobileRoomOptions" role="group" aria-labelledby="mobileRoomLabel" hidden></div>
             </div>
 
             <div
@@ -500,7 +508,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <!-- SiNG BOX booking -->
-<script src="booking.js?v=checkout3"></script>
+<script src="booking.js?v=checkout4"></script>
 
 </body>
 </html>
