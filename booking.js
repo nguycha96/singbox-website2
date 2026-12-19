@@ -516,6 +516,7 @@ let availabilityRequest = 0;
 let bookingSelection = null;
 // Mobile room filter is independent of the selected booking time.
 let mobileRoomId = null;
+let lastRenderedSlotKey = null;
 let checkoutStage = "select";
 let paymentOutcome = "";
 const includeTestBookings = new URLSearchParams(location.search).get("checkout") === "preview";
@@ -1347,6 +1348,20 @@ function bookingTimeToMinutes(time) {
    SLOT STATUS
 ========================================================= */
 
+// Use the venue's local date, including the following morning of a late-night booking.
+function isElapsedBookingSlot(time, clock = helsinkiClock()) {
+    if (!selectedDate) return false;
+    const minutes = bookingTimeToMinutes(time);
+    const actualDate = new Date(selectedDate);
+    actualDate.setDate(actualDate.getDate() + Math.floor(minutes / 1440));
+    const dateKey = bookingDateKey(actualDate);
+    const nowKey = bookingDateKey(clock.date);
+    return dateKey < nowKey || (dateKey === nowKey && minutes % 1440 < clock.minutes);
+}
+function getVisibleTimeSlots(slots = createTimeSlots(), clock = helsinkiClock()) {
+    return slots.filter(time => !isElapsedBookingSlot(time, clock));
+}
+
 function getSlotStatus(
     roomId,
     time
@@ -1354,8 +1369,7 @@ function getSlotStatus(
 
     const slotMinutes =
         bookingTimeToMinutes(time);
-    const clock = helsinkiClock();
-    if (selectedDate && bookingDateKey(selectedDate) === bookingDateKey(clock.date) && slotMinutes < clock.minutes) return "booked";
+    if (isElapsedBookingSlot(time)) return "booked";
 
     /* =====================================================
        PRIVATE EVENT
@@ -1572,8 +1586,8 @@ function chooseMobileRoom(next) {
     syncBookingSelection();
 }
 
-function renderMobileRoomPicker() {
-    const ready = !!selectedDate && !bookingDataFailed && availabilityState === "ready" && rooms.length > 0;
+function renderMobileRoomPicker(hasTimes = true) {
+    const ready = !!selectedDate && !bookingDataFailed && availabilityState === "ready" && rooms.length > 0 && hasTimes;
     setMobileRoomMenu(false);
     mobileRoomPicker.hidden = !ready;
     mobileRoomOptions.replaceChildren();
@@ -1656,7 +1670,10 @@ function setMobileRoomPickerBusy(busy) {
 
 function drawRooms() {
 
-    renderMobileRoomPicker();
+    const daySlots = createTimeSlots();
+    const slots = getVisibleTimeSlots(daySlots);
+    lastRenderedSlotKey = slots.join(",");
+    renderMobileRoomPicker(slots.length > 0);
 
     if (!selectedDate) {
 
@@ -1703,11 +1720,13 @@ function drawRooms() {
         renderCheckout();
         return;
     }
-    if (!createTimeSlots().length || !rooms.length) {
+    if (!slots.length || !rooms.length) {
         const message = document.createElement("p");
         message.className = "booking-status";
-        message.textContent = tr("closed");
+        message.textContent = tr(daySlots.length && !slots.length && rooms.length ? "elapsedTimes" : "closed");
         roomsGrid.append(message);
+        syncBookingSelection();
+        return;
     }
 
     rooms.forEach(room => {
@@ -1775,10 +1794,6 @@ function drawRooms() {
 
         const timeGrid =
             card.querySelector(".time-grid");
-
-
-        const slots =
-            createTimeSlots();
 
 
         slots.forEach(time => {
@@ -2165,7 +2180,7 @@ const checkoutText = {
   successTitle:"Onnistunut maksu (esikatselu)",successCopy:"Kun oikea maksupalvelu on käytössä, varaus vahvistetaan palvelimella varmistetun maksun jälkeen. Tässä esikatselussa varausta ei tallennettu eikä maksua veloitettu.",
   failureTitle:"Maksu epäonnistui (esikatselu)",failureCopy:"Varausta ei vahvistettu eikä maksua veloitettu. Voit palata maksuvaiheeseen ja yrittää uudelleen.",
   giftLabel:"Lahjakortti",giftApply:"Käytä",giftRemove:"Poista lahjakortti",giftDue:"Maksettavaa jäljellä",giftInvalid:"Koodi ei kelpaa, saldo on loppunut tai kortti on vanhentunut.",giftError:"Lahjakorttia ei voitu tarkistaa. Yritä uudelleen.",giftBusy:"Tarkistetaan…",giftApplied:"Testilahjakortti käytössä. Saldo",giftNoBalance:"Kortissa ei ole tähän varaukseen käytettävää saldoa.",giftSuccess:"Simuloitu lahjakorttimaksu onnistui. Testisaldoa jäljellä:",giftFull:"Simuloi lahjakorttimaksu",giftPartial:"Simuloi maksu lahjakortilla ja verkossa",giftFailed:"Maksu ei onnistunut. Testisaldoa ei vähennetty tässä epäonnistumissimulaatiossa.",giftUncertain:"Testilunastuksen tulosta ei voitu vahvistaa. Yritä uudelleen samalla valinnalla.",
-  invalidStart:"Tästä ajasta ei ole saatavilla kokonaista tuntia. Valitse toinen aloitusaika.",loading:"Tarkistetaan vapaita aikoja…",availabilityError:"Vapaita aikoja ei voitu tarkistaa. Yritä uudelleen.",dataError:"Varaustietojen lataaminen epäonnistui. Päivitä sivu.",retry:"Yritä uudelleen",closed:"Tälle päivälle ei löytynyt varattavia aikoja.",nextDay:"seuraavana päivänä",hour:"h",unset:"–",testAvailability:"Esikatselukalenteri näyttää myös testivaraukset."
+  invalidStart:"Tästä ajasta ei ole saatavilla kokonaista tuntia. Valitse toinen aloitusaika.",loading:"Tarkistetaan vapaita aikoja…",availabilityError:"Vapaita aikoja ei voitu tarkistaa. Yritä uudelleen.",dataError:"Varaustietojen lataaminen epäonnistui. Päivitä sivu.",retry:"Yritä uudelleen",closed:"Tälle päivälle ei löytynyt varattavia aikoja.",elapsedTimes:"Kaikki tämän päivän kellonajat ovat jo menneet. Valitse toinen päivä.",nextDay:"seuraavana päivänä",hour:"h",unset:"–",testAvailability:"Esikatselukalenteri näyttää myös testivaraukset."
  },
  en: {
   banner:"Online bookings will open later. Explore the booking flow without making an actual reservation or payment.",
@@ -2181,7 +2196,7 @@ const checkoutText = {
   successTitle:"Successful payment (preview)",successCopy:"Once the live payment service is connected, reservations are confirmed after the server verifies the payment. No reservation was saved and nothing was charged in this preview.",
   failureTitle:"Failed payment (preview)",failureCopy:"No reservation was confirmed and nothing was charged. You can return to the payment step and try again.",
   giftLabel:"Gift card",giftApply:"Apply",giftRemove:"Remove gift card",giftDue:"Remaining to pay",giftInvalid:"The code is invalid, used up or expired.",giftError:"Unable to check the gift card. Try again.",giftBusy:"Checking…",giftApplied:"Test gift card applied. Balance",giftNoBalance:"No usable balance for this booking.",giftSuccess:"Simulated gift card payment succeeded. Remaining test balance:",giftFull:"Simulate gift card payment",giftPartial:"Simulate gift card and online payment",giftFailed:"Payment failed. No test balance was used for this failed simulation.",giftUncertain:"The test redemption could not be verified. Retry the same selection.",
-  invalidStart:"A full hour is not available from this time. Choose another start time.",loading:"Checking availability…",availabilityError:"Availability could not be checked. Try again.",dataError:"Booking data could not be loaded. Refresh the page.",retry:"Try again",closed:"No booking times are available on this date.",nextDay:"next day",hour:"h",unset:"–",testAvailability:"The preview calendar also includes test bookings."
+  invalidStart:"A full hour is not available from this time. Choose another start time.",loading:"Checking availability…",availabilityError:"Availability could not be checked. Try again.",dataError:"Booking data could not be loaded. Refresh the page.",retry:"Try again",closed:"No booking times are available on this date.",elapsedTimes:"All start times for this date have passed. Choose another date.",nextDay:"next day",hour:"h",unset:"–",testAvailability:"The preview calendar also includes test bookings."
  }
 };
 function tr(key) { return checkoutText[currentLanguage][key] || key; }
@@ -2361,6 +2376,16 @@ ce("checkout-failure").addEventListener("click",()=>{if(!giftBusy){paymentOutcom
 ce("checkout-retry").addEventListener("click",()=>goCheckout("review"));
 ce("checkout-reset").addEventListener("click",()=>{clearCheckout();ce("calendar").scrollIntoView({block:"start"});});
 
+
+// Refresh elapsed times without interrupting an open room menu or checkout.
+function refreshElapsedSlots() {
+    if (document.visibilityState === "hidden" || !selectedDate || bookingDataFailed ||
+        availabilityState !== "ready" || giftBusy || checkoutStage !== "select" ||
+        !mobileRoomOptions.hidden) return;
+    if (getVisibleTimeSlots().join(",") !== lastRenderedSlotKey) drawRooms();
+}
+setInterval(refreshElapsedSlots, 30000);
+document.addEventListener("visibilitychange", refreshElapsedSlots);
 
 initializeBooking();
 
