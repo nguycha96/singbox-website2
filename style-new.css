@@ -3704,71 +3704,82 @@ a.footer-contact-link:hover svg {
         font-size: 3.55rem;
     }
 
+    /* Keep all three room prices visible together on phones. */
     .pricing-scroll-hint {
-        margin:
-            0
-            7%
-            15px;
-
-        display: block;
-
-        color: var(--gold);
-
-        font-size: 0.60rem;
-        font-weight: 500;
-
-        letter-spacing: 0.13em;
-
-        text-transform: uppercase;
+        display: none;
     }
 
-.pricing-table-scroll {
-    width: 100%;
+    .pricing-table-scroll {
+        width: calc(100% - 16px);
+        margin: 0 auto;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        scroll-snap-type: none;
+    }
 
-    margin: 0;
-
-    overflow-x: auto;
-    overflow-y: hidden;
-
-    -webkit-overflow-scrolling: touch;
-
-    scroll-snap-type: x proximity;
-}
-
-.pricing-table {
-    width: 850px;
-    min-width: 850px;
-
-    border-spacing: 6px;
-}
+    .pricing-table {
+        width: 100%;
+        min-width: 288px;
+        border-spacing: 3px;
+    }
 
     .pricing-table th,
     .pricing-table td {
-        padding:
-            19px
-            15px;
+        padding: 8px 3px;
     }
 
     .pricing-table thead th {
-        font-size: 1.65rem;
+        height: 66px;
+        font-size: clamp(0.875rem, 4.3vw, 1.25rem);
+        letter-spacing: 0;
     }
 
     .pricing-table thead th:first-child {
-        width: 150px;
-    }
-
-    .pricing-table tbody th {
-        width: 150px;
-
-        font-size: 1.0625rem;
-    }
-
-    .pricing-table tbody td {
-        font-size: 1.35rem;
+        width: 30%;
+        font-size: 0.75rem;
+        letter-spacing: 0.06em;
     }
 
     .pricing-table thead small {
-        font-size: 0.875rem;
+        margin-top: 4px;
+        font-size: 0.7rem;
+        letter-spacing: 0;
+        text-transform: none;
+        line-height: 1.25;
+    }
+
+    .pricing-table tbody th {
+        width: 30%;
+        padding: 8px 5px;
+        font-size: 0.8125rem;
+        letter-spacing: 0.02em;
+    }
+
+    .pricing-table tbody th small {
+        margin-top: 3px;
+        font-size: 0.75rem;
+        letter-spacing: 0;
+    }
+
+    .pricing-table tbody td {
+        height: 48px;
+        font-size: clamp(0.95rem, 4.1vw, 1.25rem);
+        line-height: 1.2;
+    }
+
+    /* If additional rooms are enabled later, allow horizontal scrolling. */
+    .pricing-table:has(thead th:nth-child(5)) {
+        min-width: 440px;
+    }
+
+    @media (max-width: 456px) {
+        .pricing-section:has(.pricing-table thead th:nth-child(5)) .pricing-scroll-hint {
+            display: block;
+            margin: 0 7% 10px;
+            color: var(--gold);
+            font-size: 0.7rem;
+        }
     }
 
     .pricing-notes {
