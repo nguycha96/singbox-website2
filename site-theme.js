@@ -11,7 +11,7 @@
         css('style-cinema-preview.css?v=3');
         if(design === 'magic') {
             css('style-magic-preview.css?v=3');
-            script('magic-preview.js?v=3');
+            script('magic-preview.js?v=4');
         }
     }
     if(page !== 'home' && design === 'magic') {

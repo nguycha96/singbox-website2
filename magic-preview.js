@@ -241,7 +241,11 @@
             });
             grid.classList.add('magic-room-controls');
             stage.hidden=false;label.hidden=false;
-            select(available.includes(chosen)?chosen:available.find(c=>name(c)===chosenName)||available[0]);
+            // Gangnam is the initial featured room; keep any subsequent visitor selection.
+            select(available.includes(chosen) ? chosen
+                : available.find(c=>name(c).toLowerCase()===chosenName.toLowerCase())
+                || available.find(c=>name(c).toLowerCase()==='gangnam')
+                || available[0]);
         }
         function schedule(){if(!updateId)updateId=requestAnimationFrame(refresh);}
         new MutationObserver(schedule).observe(grid,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['style','src','hidden']});
