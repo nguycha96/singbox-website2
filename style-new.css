@@ -3731,8 +3731,11 @@ a.footer-contact-link:hover svg {
 
     .pricing-table thead th {
         height: 66px;
+        padding: 8px 3px;
         font-size: clamp(0.875rem, 4.3vw, 1.25rem);
         letter-spacing: 0;
+        text-align: center;
+        vertical-align: middle;
     }
 
     .pricing-table thead th:first-child {
@@ -3747,6 +3750,8 @@ a.footer-contact-link:hover svg {
         letter-spacing: 0;
         text-transform: none;
         line-height: 1.25;
+        text-align: center;
+        text-wrap: balance;
     }
 
     .pricing-table tbody th {
