@@ -17,8 +17,10 @@
   <script defer src="tyovuorot-aika.js?v=3"></script>
   <script defer src="hallinta-tyovuorot.js?v=5"></script>
   <script defer src="hallinta-lahjakortit.js?v=1"></script>
-  <script defer src="hallinta.js?v=4"></script>
+  <script defer src="auth-mfa.js?v=1"></script>
+  <script defer src="hallinta.js?v=5"></script>
   <link rel="stylesheet" href="brand-logo.css?v=1">
+  <link rel="stylesheet" href="auth-mfa.css?v=1">
 </head>
 <body>
   <section id="loginPanel" class="login-layout">
@@ -60,6 +62,8 @@
         <button type="button" class="nav-link" data-page="devices"><span class="nav-icon">▣</span> Laitteet</button>
         <div class="nav-caption">Henkilöstö</div>
         <button type="button" class="nav-link" data-page="workforce"><span class="nav-icon">▦</span> Työvuorot ja työntekijät</button>
+        <div class="nav-caption">Tietoturva</div>
+        <button type="button" class="nav-link" id="mfaSettings"><span class="nav-icon">◇</span> Authenticator</button>
         <div class="nav-caption">Muut palvelut</div>
         <a class="nav-link" href="club/?view=staff" target="_blank" rel="noopener"><span class="nav-icon">✦</span> SiNG BOX Club <span class="external">↗</span></a>
         <a class="nav-link" href="raportti.html" target="_blank" rel="noopener"><span class="nav-icon">▥</span> Myyntiraportit <span class="external">↗</span></a>

@@ -1186,10 +1186,11 @@ const lines = [
           auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false },
         });
       }
-      const { error } = await client.auth.signInWithPassword({
+      const { data: auth, error } = await client.auth.signInWithPassword({
         email: $("email").value.trim(), password: $("password").value,
       });
       if (error) throw error;
+      await window.SingboxMFA.ensure(client,auth.session);
       const firstReport = await functionRequest({
   action: "report",
   period,

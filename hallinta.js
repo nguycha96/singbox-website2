@@ -351,11 +351,19 @@
         client.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){exit();message("loginError","");}});
       }
       const {data:auth,error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;
-      session=auth.session;if(!session)throw new Error("Kirjautuminen ei onnistunut.");authVersion++;
+      session=auth.session;if(!session)throw new Error("Kirjautuminen ei onnistunut.");
+      session=await window.SingboxMFA.ensure(client,session);authVersion++;
       current="home";listFilter="";$("searchBox").value="";const ok=await refresh(true);if(!ok)throw new Error("Tietojen lataus keskeytyi.");
       $("sessionEmail").textContent=session.user.email||"";$("password").value="";$("loginPanel").hidden=true;$("app").hidden=false;
     }catch(e){const msg=errText(e);if(client&&session){await client.auth.signOut({scope:"local"}).catch(()=>{});}exit();message("loginError",msg);}
     finally{$("loginButton").disabled=false;$("loginButton").textContent="Kirjaudu sisään →";}
+  });
+  $("mfaSettings").addEventListener("click",async()=>{
+    if(!client||!session||saving||loading)return;
+    const b=$("mfaSettings");b.disabled=true;message("pageError","");
+    try{const result=await window.SingboxMFA.manage(client);if(result){session=result.session;notify(result.message);}}
+    catch(e){message("pageError","Authenticator: "+errText(e));}
+    finally{b.disabled=false;}
   });
   $("logoutButton").addEventListener("click",async()=>{if(saving)return;try{if(client)await client.auth.signOut({scope:"local"});}finally{exit();}});
   document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
